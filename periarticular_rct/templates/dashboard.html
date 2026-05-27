@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Dashboard - Periarticular RCT{% endblock %}
+
+{% block nav_dashboard_active %}active{% endblock %}
+
+{% block content %}
+<!-- Dashboard Stats Cards Grid -->
+<div class="row row-deck row-cards mb-4">
+  <!-- Card 1: Total Patients Enrolled -->
+  <div class="col-sm-6 col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center">
+          <div class="subheader text-muted">Total Patients</div>
+        </div>
+        <div class="h1 mb-3 font-weight-bold">{{ patients|length }}</div>
+        <div class="d-flex mb-2 text-muted small">
+          <span>Enrolled in the clinical RCT</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Card 2: 3D Models Fabricated & Uploaded -->
+  <div class="col-sm-6 col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center">
+          <div class="subheader text-muted">Anatomical Models Uploaded</div>
+        </div>
+        {% set uploaded_count = patients | selectattr('custom_fabricated_model_path') | list | length %}
+        <div class="h1 mb-3 text-success font-weight-bold">{{ uploaded_count }}</div>
+        <div class="d-flex mb-2">
+          <div class="text-success d-inline-flex align-items-center lh-1 small font-weight-semibold">
+            <i class="ti ti-circle-check me-1 fs-3"></i>
+            {% if patients|length > 0 %}
+              {{ ((uploaded_count / patients|length) * 100) | round(1) }}% completed
+            {% else %}
+              0% completed
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 3: Fabrications Pending -->
+  <div class="col-sm-6 col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center">
+          <div class="subheader text-muted">Fabrication Pending</div>
+        </div>
+        {% set pending_count = patients | rejectattr('custom_fabricated_model_path') | list | length %}
+        <div class="h1 mb-3 text-warning font-weight-bold">{{ pending_count }}</div>
+        <div class="d-flex mb-2">
+          <div class="text-warning d-inline-flex align-items-center lh-1 small font-weight-semibold">
+            <i class="ti ti-clock me-1 fs-3"></i>
+            Requires 3D print/fabrication
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Patient Overview Data Table Card -->
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title font-weight-semibold">Patient Registry Overview</h3>
+    <span class="badge bg-blue-lt">{{ patients|length }} Entries</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table card-table table-vcenter text-nowrap datatable">
+      <thead>
+        <tr>
+          <th>CR No.</th>
+          <th>Patient Name</th>
+          <th>Fracture Region</th>
+          <th>Treatment</th>
+          <th>Custom Fabricated Model Status</th>
+          <th class="w-1">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in patients %}
+        <tr>
+          <td><span class="text-muted font-monospace">{{ patient.cr_no }}</span></td>
+          <td><span class="font-weight-medium text-dark">{{ patient.name }}</span></td>
+          <td>
+            <span class="badge bg-purple-lt">
+              {{ patient.fracture_region.value }}
+            </span>
+          </td>
+          <td><span class="small">{{ patient.treatment or 'N/A' }}</span></td>
+          <td>
+            {% if patient.custom_fabricated_model_path %}
+            <span class="badge bg-success-lt d-flex align-items-center w-fit py-1 px-2">
+              <i class="ti ti-check me-1 fs-4"></i> Uploaded
+            </span>
+            {% else %}
+            <span class="badge bg-warning-lt d-flex align-items-center w-fit py-1 px-2">
+              <i class="ti ti-alert-triangle me-1 fs-4"></i> Pending
+            </span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="/periarticular-rct/patients/{{ patient.id }}/summary" class="btn btn-outline-primary btn-sm d-flex align-items-center">
+              <i class="ti ti-eye me-1 fs-4"></i> View/Edit Scores
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-5">
+            <div class="mb-2">
+              <i class="ti ti-users text-muted fs-0" style="font-size: 3rem;"></i>
+            </div>
+            <p class="mb-0 font-weight-medium">No patient CRFs found in database.</p>
+            <p class="small text-muted">Register a patient using the "Add New CRF" button to start.</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

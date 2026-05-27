@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Picado-Lopez Blood Loss Calculator - Periarticular RCT{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12">
+    <!-- Main Card -->
+    <form class="card" action="#" method="POST">
+      <div class="card-header bg-danger text-white d-flex align-items-center">
+        <i class="ti ti-droplet me-2 fs-2"></i>
+        <h3 class="card-title text-white mb-0">Picado-Lopez Blood Loss Estimator</h3>
+      </div>
+      
+      <div class="card-body">
+        <div class="row g-4">
+          <!-- Inputs Column (Left) -->
+          <div class="col-lg-6">
+            <h4 class="card-title text-muted mb-3 text-uppercase fs-6">1. Clinical Parameter Inputs</h4>
+            
+            <!-- Patient Weight Input -->
+            <div class="mb-4">
+              <label class="form-label required">Patient Weight (kg)</label>
+              <div class="input-group">
+                <input type="number" step="0.1" min="1" max="300" class="form-control calc-input" id="patient-weight" name="patient_weight_kg" placeholder="e.g. 70.0" required>
+                <span class="input-group-text">kg</span>
+              </div>
+              <small class="form-hint">Required to calculate estimated baseline blood volume.</small>
+            </div>
+
+            <!-- Pre-op Hb Input -->
+            <div class="mb-4">
+              <label class="form-label required">Pre-operative Hemoglobin (g/dL)</label>
+              <div class="input-group">
+                <input type="number" step="0.1" min="1" max="25" class="form-control calc-input" id="pre-op-hb" name="pre_op_hb" placeholder="e.g. 14.5" required>
+                <span class="input-group-text">g/dL</span>
+              </div>
+              <small class="form-hint">Baseline preoperative Hemoglobin level.</small>
+            </div>
+
+            <!-- Post-op Hb Input -->
+            <div class="mb-4">
+              <label class="form-label required">Post-operative Hemoglobin (g/dL)</label>
+              <div class="input-group">
+                <input type="number" step="0.1" min="1" max="25" class="form-control calc-input" id="post-op-hb" name="post_op_hb" placeholder="e.g. 11.2" required>
+                <span class="input-group-text">g/dL</span>
+              </div>
+              <small class="form-hint">Lowest recorded Hemoglobin level postoperatively.</small>
+            </div>
+          </div>
+
+          <!-- Outputs Panel Column (Right) -->
+          <div class="col-lg-6 d-flex flex-column justify-content-between">
+            <div>
+              <h4 class="card-title text-muted mb-3 text-uppercase fs-6">2. Real-Time Estimations</h4>
+              
+              <!-- Result dashboard -->
+              <div class="card bg-red-lt border-danger-subtle p-4 mb-3 shadow-sm rounded-3">
+                <div class="text-center py-2">
+                  <div class="text-uppercase text-danger font-weight-bold small tracking-wider mb-2">Estimated Blood Loss (EBL)</div>
+                  <div class="display-3 font-weight-bold text-danger mb-2" id="ebl-display">0.00</div>
+                  <div class="h3 mb-0 text-danger-emphasis">mL</div>
+                </div>
+              </div>
+
+              <!-- Secondary output parameters -->
+              <div class="row g-2">
+                <div class="col-6">
+                  <div class="border rounded p-3 text-center bg-light">
+                    <div class="text-muted small mb-1">Estimated Blood Vol (EBV)</div>
+                    <div class="h3 font-weight-bold text-dark mb-0" id="ebv-display">0.0</div>
+                    <span class="small text-muted">mL</span>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="border rounded p-3 text-center bg-light">
+                    <div class="text-muted small mb-1">Hb Drop Ratio</div>
+                    <div class="h3 font-weight-bold text-dark mb-0" id="hb-drop-display">0.0%</div>
+                    <span class="small text-muted">$\Delta$ Hb</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 p-3 bg-muted-lt rounded border small text-muted">
+              <i class="ti ti-info-circle me-1 text-primary"></i>
+              <strong>Picado-Lopez Equation:</strong> Estimations are computed using 
+              $EBL = EBV \times 2 \times \frac{Hb_{pre} - Hb_{post}}{Hb_{pre} + Hb_{post}}$ where $EBV = weight \times 70$. 
+              No transfusion volume adjustments are applied in this clinical layout.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="card-footer bg-light d-flex justify-content-between">
+        <a href="/periarticular-rct/dashboard" class="btn btn-link link-secondary">
+          <i class="ti ti-arrow-left me-1"></i> Cancel & Return
+        </a>
+        <button type="submit" class="btn btn-danger d-flex align-items-center">
+          <i class="ti ti-device-floppy me-1"></i> Save Calculation Record
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- MathJax for rendering equations cleanly -->
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+      const weightInput = document.getElementById('patient-weight');
+      const preOpInput = document.getElementById('pre-op-hb');
+      const postOpInput = document.getElementById('post-op-hb');
+      
+      const eblDisplay = document.getElementById('ebl-display');
+      const ebvDisplay = document.getElementById('ebv-display');
+      const hbDropDisplay = document.getElementById('hb-drop-display');
+
+      function calculateEBL() {
+          const weight = parseFloat(weightInput.value);
+          const preOp = parseFloat(preOpInput.value);
+          const postOp = parseFloat(postOpInput.value);
+
+          // Validation
+          if (isNaN(weight) || isNaN(preOp) || isNaN(postOp) || weight <= 0 || preOp <= 0 || postOp <= 0) {
+              eblDisplay.textContent = '0.00';
+              ebvDisplay.textContent = '0.0';
+              hbDropDisplay.textContent = '0.0%';
+              return;
+          }
+
+          // Picado-Lopez Logic
+          const ebv = weight * 70.0;
+          const hbSum = preOp + postOp;
+          
+          if (hbSum <= 0) {
+              eblDisplay.textContent = '0.00';
+              ebvDisplay.textContent = '0.0';
+              hbDropDisplay.textContent = '0.0%';
+              return;
+          }
+
+          const ebl = ebv * 2.0 * ((preOp - postOp) / hbSum);
+          const hbDropPercent = ((preOp - postOp) / preOp) * 100.0;
+
+          // Update Displays (round to 2 decimal places)
+          ebvDisplay.textContent = ebv.toFixed(1);
+          hbDropDisplay.textContent = hbDropPercent.toFixed(1) + '%';
+          
+          // Format negative EBL values appropriately
+          if (ebl < 0) {
+              eblDisplay.textContent = '0.00';
+          } else {
+              eblDisplay.textContent = ebl.toFixed(2);
+          }
+      }
+
+      // Attach event listeners to all inputs
+      const inputs = document.querySelectorAll('.calc-input');
+      inputs.forEach(input => {
+          input.addEventListener('input', calculateEBL);
+      });
+
+      calculateEBL();
+  });
+</script>
+{% endblock %}

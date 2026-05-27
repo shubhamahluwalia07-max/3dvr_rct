@@ -1,0 +1,258 @@
+import unittest
+from flask import Flask
+from periarticular_rct.models import (
+    db, PatientCRF, DashScore, LefsScore, JoelMattaScore, PicadoLopezBloodLoss,
+    Gender, FractureRegion, AssessmentInterval, ArticularStepOff, ArticularGap,
+    AcetabularRoofAngle, JointCongruency, OsteoarthritisProgression
+)
+from periarticular_rct import periarticular_rct_bp
+
+class TestPeriarticularRCTModule(unittest.TestCase):
+    def setUp(self):
+        # Create a test Flask app instance
+        self.app = Flask(__name__)
+        self.app.config['TESTING'] = True
+        self.app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+        self.app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+        # Bind database and register module blueprint
+        db.init_app(self.app)
+        self.app.register_blueprint(periarticular_rct_bp)
+
+        # Push application context and create in-memory tables
+        self.app_context = self.app.app_context()
+        self.app_context.push()
+        db.create_all()
+
+        # Instantiate Flask test client
+        self.client = self.app.test_client()
+
+    def tearDown(self):
+        db.session.remove()
+        db.drop_all()
+        self.app_context.pop()
+
+    def test_dash_score_calculation(self):
+        """
+        Verifies DASH score logic: (((sum completed) / n) - 1) * 25
+        Minimum completed count: 27
+        """
+        # Case 1: 30 items completed with a value of 3.
+        # Calculation: (((3 * 30)/30) - 1) * 25 = 50.0
+        items_all_3 = {f'item_{i}': 3 for i in range(1, 31)}
+        dash = DashScore(**items_all_3, patient_id=1)
+        self.assertEqual(dash.calculated_score, 50.0)
+
+        # Case 2: 27 items completed with value of 4, 3 items are missing (None)
+        # Calculation: (((4 * 27)/27) - 1) * 25 = 75.0
+        items_partial = {f'item_{i}': 4 for i in range(1, 28)}
+        for i in range(28, 31):
+            items_partial[f'item_{i}'] = None
+        dash_partial = DashScore(**items_partial, patient_id=1)
+        self.assertEqual(dash_partial.calculated_score, 75.0)
+
+        # Case 3: 26 items completed, 4 items missing.
+        # Should return None (insufficient completed answers)
+        items_insufficient = {f'item_{i}': 4 for i in range(1, 27)}
+        for i in range(27, 31):
+            items_insufficient[f'item_{i}'] = None
+        dash_insufficient = DashScore(**items_insufficient, patient_id=1)
+        self.assertIsNone(dash_insufficient.calculated_score)
+
+    def test_lefs_score_calculation(self):
+        """
+        Verifies LEFS score logic: Sum of all 20 columns. Max 80.
+        All 20 items are required.
+        """
+        # Case 1: Complete 20 items with value of 2.
+        # Calculation: 2 * 20 = 40
+        items_all_2 = {f'item_{i}': 2 for i in range(1, 21)}
+        lefs = LefsScore(**items_all_2, patient_id=1)
+        self.assertEqual(lefs.calculated_score, 40)
+
+        # Case 2: 1 item is missing (None) -> returns None
+        items_partial = {f'item_{i}': 3 for i in range(1, 20)}
+        items_partial['item_20'] = None
+        lefs_partial = LefsScore(**items_partial, patient_id=1)
+        self.assertIsNone(lefs_partial.calculated_score)
+
+    def test_blood_loss_calculation(self):
+        """
+        Verifies Picado-Lopez Estimated Blood Loss equation:
+        EBV = weight * 70
+        EBL = EBV * 2 * ((Hb_pre - Hb_post) / (Hb_pre + Hb_post))
+        """
+        # Case 1: weight 70kg, pre_op_hb 15, post_op_hb 12
+        # EBV = 70 * 70 = 4900
+        # EBL = 4900 * 2 * ((15 - 12) / (15 + 12)) = 9800 * (3 / 27) = 1088.89 ml
+        record = PicadoLopezBloodLoss(
+            patient_weight_kg=70.0,
+            pre_op_hb=15.0,
+            post_op_hb=12.0,
+            patient_id=1
+        )
+        self.assertAlmostEqual(record.estimated_blood_loss, 1088.89, places=2)
+
+        # Case 2: weight <= 0 -> returns 0.0
+        record_weight_zero = PicadoLopezBloodLoss(
+            patient_weight_kg=0.0,
+            pre_op_hb=15.0,
+            post_op_hb=12.0,
+            patient_id=1
+        )
+        self.assertEqual(record_weight_zero.estimated_blood_loss, 0.0)
+
+        # Case 3: Hb values are missing -> returns None
+        record_missing = PicadoLopezBloodLoss(
+            patient_weight_kg=70.0,
+            pre_op_hb=None,
+            post_op_hb=12.0,
+            patient_id=1
+        )
+        self.assertIsNone(record_missing.estimated_blood_loss)
+
+    def test_patient_crf_creation_route(self):
+        """
+        Verifies routing, input payload parsing and validation for creating PatientCRF.
+        """
+        payload = {
+            "name": "Jane Miller",
+            "cr_no": "CR-2026-0001",
+            "randomisation_no": "RND-901",
+            "age": 32,
+            "gender": "Female",
+            "diagnosis": "Proximal tibia fracture",
+            "fracture_region": "Lower Limb",
+            "mechanism_of_injury": "Skiing accident",
+            "treatment": "Plating"
+        }
+        
+        # Post request to endpoint
+        response = self.client.post('/periarticular-rct/patients', json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json['status'], "success")
+        self.assertIn("patient_id", response.json['data'])
+
+        # Posting duplicate CR No -> Should fail with 409 Conflict
+        response_dup = self.client.post('/periarticular-rct/patients', json=payload)
+        self.assertEqual(response_dup.status_code, 409)
+
+    def test_add_scores_routes(self):
+        """
+        Tests posting values to DASH, Joel Matta, and Blood Loss endpoints, 
+        and retrieving the unified patient summary.
+        """
+        # Create Patient record
+        patient = PatientCRF(
+            name="Alice Smith",
+            cr_no="CR-2026-0002",
+            randomisation_no="RND-902",
+            age=45,
+            gender=Gender.FEMALE,
+            diagnosis="Acetabular fracture",
+            fracture_region=FractureRegion.ACETABULUM
+        )
+        db.session.add(patient)
+        db.session.commit()
+
+        # Post DASH Score via route
+        dash_payload = {
+            "visit": "6 Weeks",
+            **{f"item_{i}": 3 for i in range(1, 31)}
+        }
+        response_dash = self.client.post(
+            f'/periarticular-rct/patients/{patient.id}/dash', 
+            json=dash_payload
+        )
+        self.assertEqual(response_dash.status_code, 201)
+        self.assertEqual(response_dash.json['data']['calculated_score'], 50.0)
+
+        # Post Joel Matta radiographics
+        joel_payload = {
+            "visit": "6 Months",
+            "articular_step_off": "<=1mm",
+            "articular_gap": "0mm",
+            "acetabular_roof_angle": "10-15",
+            "joint_congruency": "Congruent",
+            "osteoarthritis_progression": "None"
+        }
+        response_joel = self.client.post(
+            f'/periarticular-rct/patients/{patient.id}/joel-matta', 
+            json=joel_payload
+        )
+        self.assertEqual(response_joel.status_code, 201)
+
+        # Post Picado-Lopez Hb metrics
+        blood_payload = {
+            "visit": "Baseline",
+            "pre_op_hb": 14.5,
+            "post_op_hb": 11.2,
+            "patient_weight_kg": 68.0
+        }
+        response_blood = self.client.post(
+            f'/periarticular-rct/patients/{patient.id}/blood-loss', 
+            json=blood_payload
+        )
+        self.assertEqual(response_blood.status_code, 201)
+
+        # Retrieve Unified Patient Profile Summary
+        response_sum = self.client.get(f'/periarticular-rct/patients/{patient.id}/summary')
+        self.assertEqual(response_sum.status_code, 200)
+        self.assertEqual(response_sum.json['data']['patient']['name'], "Alice Smith")
+        self.assertEqual(len(response_sum.json['data']['assessments']['dash_scores']), 1)
+        self.assertEqual(len(response_sum.json['data']['assessments']['joel_matta']), 1)
+        self.assertEqual(len(response_sum.json['data']['assessments']['estimated_blood_loss']), 1)
+
+    def test_dashboard_route_and_custom_model_path(self):
+        """
+        Verifies that custom_fabricated_model_path is stored correctly,
+        and that the /dashboard route loads and renders HTML successfully.
+        """
+        # Patient with custom fabrication model uploaded
+        p1 = PatientCRF(
+            name="Bob Jones",
+            cr_no="CR-2026-0003",
+            randomisation_no="RND-903",
+            age=58,
+            gender=Gender.MALE,
+            diagnosis="Pelvic ring disruption",
+            fracture_region=FractureRegion.PELVIS,
+            custom_fabricated_model_path="/models/implants/bob_jones_pelvis.stl"
+        )
+        # Patient with no custom model (pending status)
+        p2 = PatientCRF(
+            name="Charlie Green",
+            cr_no="CR-2026-0004",
+            randomisation_no="RND-904",
+            age=24,
+            gender=Gender.MALE,
+            diagnosis="Proximal humerus fracture",
+            fracture_region=FractureRegion.UPPER_LIMB,
+            custom_fabricated_model_path=None
+        )
+        db.session.add_all([p1, p2])
+        db.session.commit()
+
+        # Retrieve database records to check model path values
+        db_p1 = db.session.get(PatientCRF, p1.id)
+        self.assertEqual(db_p1.custom_fabricated_model_path, "/models/implants/bob_jones_pelvis.stl")
+
+        db_p2 = db.session.get(PatientCRF, p2.id)
+        self.assertIsNone(db_p2.custom_fabricated_model_path)
+
+        # GET Request to /dashboard route
+        response = self.client.get('/periarticular-rct/dashboard')
+        self.assertEqual(response.status_code, 200)
+        # Assert HTML template contents
+        html_content = response.data.decode('utf-8')
+        self.assertIn("Patient Registry Overview", html_content)
+        self.assertIn("Bob Jones", html_content)
+        self.assertIn("Charlie Green", html_content)
+        self.assertIn("CR-2026-0003", html_content)
+        self.assertIn("CR-2026-0004", html_content)
+        # Verify both Uploaded and Pending badges are present
+        self.assertIn("Uploaded", html_content)
+        self.assertIn("Pending", html_content)
+
+if __name__ == '__main__':
+    unittest.main()
