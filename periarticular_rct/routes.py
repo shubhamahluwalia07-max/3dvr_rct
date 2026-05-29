@@ -1,4 +1,4 @@
-from flask import request, jsonify, render_template
+from flask import request, jsonify, render_template, redirect, url_for, flash, current_app, send_from_directory
 from . import periarticular_rct_bp
 from .models import (
     db, PatientCRF, DashScore, LefsScore, JoelMattaScore, PicadoLopezBloodLoss,
@@ -7,78 +7,226 @@ from .models import (
 )
 
 @periarticular_rct_bp.route('/patients', methods=['POST'])
+@periarticular_rct_bp.route('/add_patient', methods=['POST'])
 def create_patient():
     """
     Creates a new Patient Case Record Form (CRF) record.
-    JSON Payload structure:
-    {
-        "name": "John Doe",
-        "cr_no": "CR-2026-9874",
-        "randomisation_no": "RND-105",
-        "age": 45,
-        "gender": "Male",
-        "diagnosis": "Intra-articular distal radius fracture",
-        "fracture_region": "Upper Limb",
-        "mechanism_of_injury": "Fall from height",
-        "treatment": "Open Reduction and Internal Fixation (ORIF)"
-    }
+    Supports both JSON payload (for API testing) and Form submission (from UI).
     """
-    data = request.get_json() or {}
+    if request.is_json:
+        data = request.get_json() or {}
+    else:
+        data = request.form or {}
+
     try:
         # Validate and convert raw strings to Python Enums
         try:
             gender = Gender(data.get('gender'))
         except ValueError:
-            return jsonify({
-                "status": "error", 
-                "message": f"Invalid gender. Must be one of: {[e.value for e in Gender]}"
-            }), 400
+            message = f"Invalid gender. Must be one of: {[e.value for e in Gender]}"
+            if request.is_json:
+                return jsonify({"status": "error", "message": message}), 400
+            flash(message, "danger")
+            return render_template('add_patient.html', error=message)
 
         try:
             fracture_region = FractureRegion(data.get('fracture_region'))
         except ValueError:
-            return jsonify({
-                "status": "error", 
-                "message": f"Invalid fracture region. Must be one of: {[e.value for e in FractureRegion]}"
-            }), 400
+            message = f"Invalid fracture region. Must be one of: {[e.value for e in FractureRegion]}"
+            if request.is_json:
+                return jsonify({"status": "error", "message": message}), 400
+            flash(message, "danger")
+            return render_template('add_patient.html', error=message)
+
+        # Handle 3D fabrication file upload if form POST
+        model_path = None
+        if not request.is_json and 'custom_fabricated_model' in request.files:
+            custom_model = request.files['custom_fabricated_model']
+            if custom_model and custom_model.filename:
+                import os
+                from werkzeug.utils import secure_filename
+                
+                # Check / initialize config variable for path
+                upload_dir = current_app.config.get('CUSTOM_MODELS_UPLOAD_FOLDER')
+                if not upload_dir:
+                    upload_dir = os.path.join(current_app.root_path, 'uploads', 'models')
+                    current_app.config['CUSTOM_MODELS_UPLOAD_FOLDER'] = upload_dir
+                
+                os.makedirs(upload_dir, exist_ok=True)
+                
+                filename = secure_filename(f"{data.get('cr_no')}_{custom_model.filename}")
+                filepath = os.path.join(upload_dir, filename)
+                custom_model.save(filepath)
+                # Store the relative file path to the custom_fabricated_model_path column
+                model_path = f"uploads/models/{filename}"
 
         patient = PatientCRF(
             name=data.get('name'),
             cr_no=data.get('cr_no'),
             randomisation_no=data.get('randomisation_no'),
-            age=int(data.get('age', 0)),
+            age=int(data.get('age', 0)) if data.get('age') else 0,
             gender=gender,
             diagnosis=data.get('diagnosis'),
             fracture_region=fracture_region,
             mechanism_of_injury=data.get('mechanism_of_injury'),
-            treatment=data.get('treatment')
+            treatment=data.get('treatment'),
+            custom_fabricated_model_path=model_path
         )
         db.session.add(patient)
-        db.session.commit()
+        
+        # Flush patient to get ID before adding scores
+        db.session.flush()
 
-        return jsonify({
-            "status": "success",
-            "message": "Patient Case Record Form created successfully.",
-            "data": {
-                "patient_id": patient.id,
-                "cr_no": patient.cr_no,
-                "randomisation_no": patient.randomisation_no
-            }
-        }), 201
+        # Always instantiate a Picado-Lopez Blood Loss evaluation
+        pre_op_hb = float(data.get('pre_op_hb', 0)) if data.get('pre_op_hb') else 0.0
+        post_op_hb = float(data.get('post_op_hb', 0)) if data.get('post_op_hb') else 0.0
+        patient_weight_kg = float(data.get('patient_weight_kg', 0)) if data.get('patient_weight_kg') else 0.0
+        
+        blood_loss = PicadoLopezBloodLoss(
+            patient=patient,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=pre_op_hb,
+            post_op_hb=post_op_hb,
+            patient_weight_kg=patient_weight_kg
+        )
+        db.session.add(blood_loss)
+
+        # Handle Baseline Clinical Scores depending on region
+        if fracture_region == FractureRegion.UPPER_LIMB:
+            dash_scores = {}
+            has_dash = False
+            for i in range(1, 31):
+                val = data.get(f'dash_item_{i}')
+                if val is not None and val != '':
+                    dash_scores[f'item_{i}'] = int(val)
+                    has_dash = True
+                else:
+                    dash_scores[f'item_{i}'] = None
+            if has_dash:
+                dash_score = DashScore(
+                    patient=patient,
+                    visit=AssessmentInterval.BASELINE,
+                    **dash_scores
+                )
+                db.session.add(dash_score)
+
+        elif fracture_region == FractureRegion.LOWER_LIMB:
+            lefs_scores = {}
+            has_lefs = False
+            for i in range(1, 21):
+                val = data.get(f'lefs_item_{i}')
+                if val is not None and val != '':
+                    lefs_scores[f'item_{i}'] = int(val)
+                    has_lefs = True
+                else:
+                    lefs_scores[f'item_{i}'] = None
+            if has_lefs:
+                lefs_score = LefsScore(
+                    patient=patient,
+                    visit=AssessmentInterval.BASELINE,
+                    **lefs_scores
+                )
+                db.session.add(lefs_score)
+
+        elif fracture_region in [FractureRegion.PELVIS, FractureRegion.ACETABULUM]:
+            step_off_val = data.get('articular_step_off')
+            gap_val = data.get('articular_gap')
+            roof_angle_val = data.get('acetabular_roof_angle')
+            congruency_val = data.get('joint_congruency')
+            oa_progression_val = data.get('osteoarthritis_progression')
+
+            if step_off_val or gap_val or roof_angle_val or congruency_val or oa_progression_val:
+                joel_matta = JoelMattaScore(
+                    patient=patient,
+                    visit=AssessmentInterval.BASELINE,
+                    articular_step_off=ArticularStepOff(step_off_val) if step_off_val else None,
+                    articular_gap=ArticularGap(gap_val) if gap_val else None,
+                    acetabular_roof_angle=AcetabularRoofAngle(roof_angle_val) if roof_angle_val else None,
+                    joint_congruency=JointCongruency(congruency_val) if congruency_val else None,
+                    osteoarthritis_progression=OsteoarthritisProgression(oa_progression_val) if oa_progression_val else None
+                )
+                db.session.add(joel_matta)
+
+        db.session.commit()
+        
+        flash('Patient Case Record Form and clinical scores successfully registered.', 'success')
+
+        if request.is_json:
+            return jsonify({
+                "status": "success",
+                "message": "Patient Case Record Form created successfully.",
+                "data": {
+                    "patient_id": patient.id,
+                    "cr_no": patient.cr_no,
+                    "randomisation_no": patient.randomisation_no
+                }
+            }), 201
+        else:
+            return redirect(url_for('periarticular_rct.patient_detail', patient_id=patient.id))
 
     except TypeError:
-        return jsonify({"status": "error", "message": "Invalid type for input parameters."}), 400
+        message = "Invalid type for input parameters."
+        if request.is_json:
+            return jsonify({"status": "error", "message": message}), 400
+        flash(message, "danger")
+        return render_template('add_patient.html', error=message)
     except ValueError as ve:
-        return jsonify({"status": "error", "message": f"Data error: {str(ve)}"}), 400
+        message = f"Data error: {str(ve)}"
+        if request.is_json:
+            return jsonify({"status": "error", "message": message}), 400
+        flash(message, "danger")
+        return render_template('add_patient.html', error=message)
     except Exception as e:
         db.session.rollback()
         # Handle unique constraint violations
         if "UNIQUE constraint failed" in str(e) or "duplicate key" in str(e):
-            return jsonify({
-                "status": "error", 
-                "message": "A patient with this CR Number or Randomisation Number already exists."
-            }), 409
-        return jsonify({"status": "error", "message": str(e)}), 500
+            message = "A patient with this CR Number or Randomisation Number already exists."
+            if request.is_json:
+                return jsonify({"status": "error", "message": message}), 409
+            flash(message, "danger")
+            return render_template('add_patient.html', error=message)
+        
+        if request.is_json:
+            return jsonify({"status": "error", "message": str(e)}), 500
+        flash(str(e), "danger")
+        return render_template('add_patient.html', error=str(e))
+
+
+@periarticular_rct_bp.route('/patients/new', methods=['GET'])
+def add_patient_form():
+    """
+    Renders the Add New Patient Case Record Form (CRF).
+    """
+    return render_template('add_patient.html')
+
+
+@periarticular_rct_bp.route('/patient/<int:patient_id>', methods=['GET'])
+def patient_detail(patient_id):
+    """
+    Renders the Patient Detail Profile page.
+    Queries the patient by ID and pre-fetches outcome scores.
+    """
+    patient = db.get_or_404(PatientCRF, patient_id)
+    return render_template('patient_detail.html', patient=patient)
+
+
+@periarticular_rct_bp.route('/patient/<int:patient_id>/download-model', methods=['GET'])
+def download_model(patient_id):
+    """
+    Serves the custom 3D model file for download.
+    """
+    patient = db.get_or_404(PatientCRF, patient_id)
+    if not patient.custom_fabricated_model_path:
+        flash("No model uploaded for this patient.", "warning")
+        return redirect(url_for('periarticular_rct.patient_detail', patient_id=patient_id))
+    
+    import os
+    upload_dir = current_app.config.get('CUSTOM_MODELS_UPLOAD_FOLDER')
+    if not upload_dir:
+        upload_dir = os.path.join(current_app.root_path, 'uploads', 'models')
+    
+    filename = os.path.basename(patient.custom_fabricated_model_path)
+    return send_from_directory(upload_dir, filename, as_attachment=True)
 
 
 @periarticular_rct_bp.route('/patients/<int:patient_id>/dash', methods=['POST'])

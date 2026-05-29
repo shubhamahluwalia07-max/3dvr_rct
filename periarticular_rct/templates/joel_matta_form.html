@@ -1,0 +1,144 @@
+<!-- Joel Matta Radiographic Outcome Card -->
+<div class="card mb-4" id="joel_matta-score-form">
+  <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+      <i class="ti ti-scan me-2 fs-2 text-warning"></i>
+      <h3 class="card-title text-white mb-0">Joel Matta Radiographic Outcome Evaluation</h3>
+    </div>
+    <span class="badge bg-yellow text-dark">Pelvic/Acetabular Scoring</span>
+  </div>
+
+  <div class="card-body p-4">
+    <!-- Articular Step-off -->
+    <div class="row align-items-center py-3 border-bottom">
+      <div class="col-md-5 col-12 mb-2 mb-md-0">
+        <label class="form-label fw-bold text-dark mb-1">Articular Step-off</label>
+        <span class="text-muted small d-block">Maximal displacement at the articular surface step-off.</span>
+      </div>
+      <div class="col-md-7 col-12">
+        <div class="form-selectgroup selectgroup-pills">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_step_off" value="0mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">0 mm (None)</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_step_off" value="<=1mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&le; 1 mm</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_step_off" value=">1-2mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&gt; 1-2 mm</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_step_off" value=">2mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&gt; 2 mm</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Articular Gap -->
+    <div class="row align-items-center py-3 border-bottom">
+      <div class="col-md-5 col-12 mb-2 mb-md-0">
+        <label class="form-label fw-bold text-dark mb-1">Articular Gap</label>
+        <span class="text-muted small d-block">Diastasis/separation distance between fracture fragments.</span>
+      </div>
+      <div class="col-md-7 col-12">
+        <div class="form-selectgroup selectgroup-pills">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_gap" value="0mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">0 mm (None)</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_gap" value="<=1mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&le; 1 mm</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_gap" value=">1-2mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&gt; 1-2 mm</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="articular_gap" value=">2mm" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&gt; 2 mm</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Acetabular Roof Angle -->
+    <div class="row align-items-center py-3 border-bottom">
+      <div class="col-md-5 col-12 mb-2 mb-md-0">
+        <label class="form-label fw-bold text-dark mb-1">Acetabular Roof Angle</label>
+        <span class="text-muted small d-block">Postoperative roof arc angle measured on Judet views.</span>
+      </div>
+      <div class="col-md-7 col-12">
+        <div class="form-selectgroup selectgroup-pills">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="acetabular_roof_angle" value="<10" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&lt; 10&deg;</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="acetabular_roof_angle" value="10-15" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">10&deg; - 15&deg;</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="acetabular_roof_angle" value=">15" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">&gt; 15&deg;</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Joint Congruency -->
+    <div class="row align-items-center py-3 border-bottom">
+      <div class="col-md-5 col-12 mb-2 mb-md-0">
+        <label class="form-label fw-bold text-dark mb-1">Joint Congruency</label>
+        <span class="text-muted small d-block">Congruity of the femoral head relative to the acetabulum.</span>
+      </div>
+      <div class="col-md-7 col-12">
+        <div class="form-selectgroup selectgroup-pills">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="joint_congruency" value="Anatomic" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Anatomic</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="joint_congruency" value="Near Anatomic" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Near Anatomic</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="joint_congruency" value="Poor" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Poor</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Osteoarthritis Progression -->
+    <div class="row align-items-center py-3">
+      <div class="col-md-5 col-12 mb-2 mb-md-0">
+        <label class="form-label fw-bold text-dark mb-1">Osteoarthritis Progression</label>
+        <span class="text-muted small d-block">Radiographic signs of joint space narrowing or osteophyte formation.</span>
+      </div>
+      <div class="col-md-7 col-12">
+        <div class="form-selectgroup selectgroup-pills">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="osteoarthritis_progression" value="None" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">None</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="osteoarthritis_progression" value="Mild" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Mild</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="osteoarthritis_progression" value="Moderate" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Moderate</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="osteoarthritis_progression" value="Severe" class="form-selectgroup-input" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">Severe</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

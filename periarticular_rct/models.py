@@ -44,8 +44,9 @@ class AcetabularRoofAngle(enum.Enum):
     GT_15 = ">15"
 
 class JointCongruency(enum.Enum):
-    CONGRUENT = "Congruent"
-    INCONGRUENT = "Incongruent"
+    ANATOMIC = "Anatomic"
+    NEAR_ANATOMIC = "Near Anatomic"
+    POOR = "Poor"
 
 class OsteoarthritisProgression(enum.Enum):
     NONE = "None"
@@ -95,6 +96,22 @@ class PatientCRF(db.Model):
         back_populates='patient', 
         cascade='all, delete-orphan'
     )
+
+    @property
+    def dash_score(self):
+        return self.dash_scores[-1] if self.dash_scores else None
+
+    @property
+    def lefs_score(self):
+        return self.lefs_scores[-1] if self.lefs_scores else None
+
+    @property
+    def joel_matta_score(self):
+        return self.joel_matta_scores[-1] if self.joel_matta_scores else None
+
+    @property
+    def blood_loss(self):
+        return self.blood_loss_records[-1] if self.blood_loss_records else None
 
     def __repr__(self):
         return f"<PatientCRF id={self.id} cr_no='{self.cr_no}' name='{self.name}'>"

@@ -103,6 +103,50 @@
             <small class="form-hint">Select a 3D model file (.stl, .obj) representing the virtual surgical guide or custom-molded implant designed for this patient.</small>
           </div>
         </div>
+
+        <hr class="my-4">
+
+        <!-- Section 4: Blood Loss Calculation Parameters -->
+        <h4 class="card-title text-muted mb-3 text-uppercase fs-6">4. Baseline Blood Loss Calculation Parameters</h4>
+        <div class="row g-3 mb-2">
+          <!-- Patient Weight -->
+          <div class="col-md-4">
+            <label class="form-label required">Patient Weight (kg)</label>
+            <div class="input-group">
+              <input type="number" step="0.1" min="1" max="300" class="form-control" name="patient_weight_kg" placeholder="e.g. 70.0" required>
+              <span class="input-group-text">kg</span>
+            </div>
+          </div>
+          <!-- Pre-op Hb -->
+          <div class="col-md-4">
+            <label class="form-label required">Pre-operative Hemoglobin (g/dL)</label>
+            <div class="input-group">
+              <input type="number" step="0.1" min="1" max="25" class="form-control" name="pre_op_hb" placeholder="e.g. 14.5" required>
+              <span class="input-group-text">g/dL</span>
+            </div>
+          </div>
+          <!-- Post-op Hb -->
+          <div class="col-md-4">
+            <label class="form-label required">Post-operative Hemoglobin (g/dL)</label>
+            <div class="input-group">
+              <input type="number" step="0.1" min="1" max="25" class="form-control" name="post_op_hb" placeholder="e.g. 11.2" required>
+              <span class="input-group-text">g/dL</span>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-4 score-sections-divider" style="display: none;">
+
+        <!-- Dynamic Outcome Score Sheets -->
+        <div id="dash-section" style="display: none;" class="mb-4">
+          {% include 'dash_form.html' %}
+        </div>
+        <div id="lefs-section" style="display: none;" class="mb-4">
+          {% include 'lefs_form.html' %}
+        </div>
+        <div id="joel_matta-section" style="display: none;" class="mb-4">
+          {% include 'joel_matta_form.html' %}
+        </div>
       </div>
 
       <!-- Action Buttons -->
@@ -118,3 +162,73 @@
   </div>
 </div>
 {% endblock %}
+
+{% block head %}
+<style>
+  .fade-in-section {
+    animation: fadeInSection 0.4s ease-out forwards;
+  }
+  @keyframes fadeInSection {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+      const regionSelect = document.querySelector('select[name="fracture_region"]');
+
+      function toggleSection(sectionId, show) {
+          const section = document.getElementById(sectionId);
+          if (!section) return;
+
+          const inputs = section.querySelectorAll('input, select, textarea');
+          if (show) {
+              section.style.display = 'block';
+              section.classList.add('fade-in-section');
+              inputs.forEach(input => {
+                  input.removeAttribute('disabled');
+              });
+          } else {
+              section.style.display = 'none';
+              section.classList.remove('fade-in-section');
+              inputs.forEach(input => {
+                  input.setAttribute('disabled', 'true');
+              });
+          }
+      }
+
+      function updateFormSections() {
+          const region = regionSelect.value;
+          const divider = document.querySelector('.score-sections-divider');
+
+          const showDash = region === 'Upper Limb';
+          const showLefs = region === 'Lower Limb';
+          const showJoelMatta = (region === 'Pelvis' || region === 'Acetabulum');
+
+          toggleSection('dash-section', showDash);
+          toggleSection('lefs-section', showLefs);
+          toggleSection('joel_matta-section', showJoelMatta);
+
+          if (divider) {
+              divider.style.display = (showDash || showLefs || showJoelMatta) ? 'block' : 'none';
+          }
+      }
+
+      if (regionSelect) {
+          regionSelect.addEventListener('change', updateFormSections);
+          // Run initial evaluation to set starting state
+          updateFormSections();
+      }
+  });
+</script>
+{% endblock %}
+

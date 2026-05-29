@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Detail Profile - {{ patient.name }} - Periarticular RCT{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title text-dark fw-bold">
+        Patient Detail Profile: {{ patient.name }}
+      </h2>
+      <div class="text-muted mt-1">
+        <span class="font-monospace me-2">CR No: {{ patient.cr_no }}</span>
+        <span class="badge bg-purple-lt me-1">{{ patient.fracture_region.value }}</span>
+        <span class="badge bg-blue-lt">RND No: {{ patient.randomisation_no }}</span>
+      </div>
+    </div>
+    <div class="col-auto ms-auto d-print-none">
+      <div class="btn-list">
+        <a href="/periarticular-rct/dashboard" class="btn btn-outline-secondary">
+          <i class="ti ti-arrow-left me-1"></i> Back to Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Left Column: CRF Data & Blood Loss -->
+  <div class="col-lg-6">
+    <!-- Card 1: CRF Demographics & Injury Details -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-light">
+        <h3 class="card-title fw-bold text-dark">Demographics & Injury Details</h3>
+      </div>
+      <div class="card-body">
+        <div class="datagrid">
+          <div class="datagrid-item">
+            <div class="datagrid-title">Patient Full Name</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.name }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Age</div>
+            <div class="datagrid-content text-dark">{{ patient.age }} Years</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Gender</div>
+            <div class="datagrid-content text-dark">{{ patient.gender.value }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Randomisation No.</div>
+            <div class="datagrid-content text-dark font-monospace">{{ patient.randomisation_no }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Injury Mechanism</div>
+            <div class="datagrid-content text-dark">{{ patient.mechanism_of_injury or 'N/A' }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Surgical Treatment</div>
+            <div class="datagrid-content text-dark">{{ patient.treatment or 'N/A' }}</div>
+          </div>
+        </div>
+        <div class="mt-4">
+          <h4 class="text-uppercase text-muted fs-6 fw-bold mb-2">Detailed Diagnosis</h4>
+          <p class="text-dark bg-light p-3 rounded border mb-0" style="white-space: pre-wrap; font-size: 0.9rem;">{{ patient.diagnosis }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Picado-Lopez Blood Loss -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-red-lt d-flex align-items-center justify-content-between">
+        <h3 class="card-title text-danger fw-bold mb-0">Picado-Lopez Blood Loss Calculator</h3>
+        <span class="badge bg-red text-red-fg">Baseline</span>
+      </div>
+      <div class="card-body">
+        {% if patient.blood_loss %}
+        <div class="row align-items-center g-3">
+          <div class="col-sm-7">
+            <div class="datagrid mb-0">
+              <div class="datagrid-item">
+                <div class="datagrid-title">Patient Weight</div>
+                <div class="datagrid-content text-dark">{{ patient.blood_loss.patient_weight_kg }} kg</div>
+              </div>
+              <div class="datagrid-item">
+                <div class="datagrid-title">Pre-operative Hb</div>
+                <div class="datagrid-content text-dark">{{ patient.blood_loss.pre_op_hb }} g/dL</div>
+              </div>
+              <div class="datagrid-item">
+                <div class="datagrid-title">Post-operative Hb</div>
+                <div class="datagrid-content text-dark">{{ patient.blood_loss.post_op_hb }} g/dL</div>
+              </div>
+              <div class="datagrid-item">
+                <div class="datagrid-title">Hb Drop Drop %</div>
+                {% set pre = patient.blood_loss.pre_op_hb %}
+                {% set post = patient.blood_loss.post_op_hb %}
+                {% if pre > 0 %}
+                  {% set drop = ((pre - post) / pre * 100) | round(1) %}
+                {% else %}
+                  {% set drop = 0.0 %}
+                {% endif %}
+                <div class="datagrid-content text-dark fw-bold">{{ drop }}%</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-5 text-center bg-red-lt py-3 px-2 rounded border border-danger-subtle shadow-xs">
+            <div class="text-uppercase text-danger font-weight-bold small tracking-wider mb-1">Estimated Blood Loss</div>
+            <div class="display-3 font-weight-bold text-danger mb-0">{{ patient.blood_loss.estimated_blood_loss }}</div>
+            <div class="h3 text-danger mb-0">mL</div>
+          </div>
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-3 mb-0">No blood loss parameters recorded for this patient.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Outcomes & 3D Fabrication -->
+  <div class="col-lg-6">
+    <!-- Card 3: Clinical Outcome scorecard -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-dark text-white">
+        <h3 class="card-title text-white fw-bold">Clinical Outcome scorecards</h3>
+      </div>
+      <div class="card-body">
+        <!-- DASH Score Display -->
+        {% if (patient.fracture_region.value == 'Upper Limb' or patient.fracture_region == 'Upper Limb') and patient.dash_score %}
+        <div class="text-center py-4 bg-blue-lt border border-blue-subtle rounded mb-4">
+          <span class="text-uppercase text-blue font-weight-bold small tracking-wider">DASH Score (0-100)</span>
+          <div class="display-1 font-weight-bold text-blue my-2">{{ "%.2f"|format(patient.dash_score.calculated_score) if patient.dash_score.calculated_score is not none else 'Incomplete' }}</div>
+          <span class="badge bg-blue text-white px-3 py-1">Baseline Assessment</span>
+        </div>
+        
+        <h4 class="card-title text-muted text-uppercase fs-6 mb-3">Question Response breakdown</h4>
+        <div class="table-responsive border rounded" style="max-height: 250px; overflow-y: auto;">
+          <table class="table table-sm table-striped card-table table-vcenter">
+            <thead>
+              <tr>
+                <th class="w-1">Q#</th>
+                <th>DASH Assessment Item</th>
+                <th class="text-end w-1">Response</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for i in range(1, 31) %}
+              {% set val = getattr(patient.dash_score, 'item_' ~ i) if getattr else patient.dash_score['item_' ~ i] %}
+              <tr>
+                <td class="text-muted font-monospace">Q{{ i }}</td>
+                <td class="small">DASH Question {{ i }}</td>
+                <td class="text-end fw-bold text-dark">{{ val or 'N/A' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- LEFS Score Display -->
+        {% elif (patient.fracture_region.value == 'Lower Limb' or patient.fracture_region == 'Lower Limb') and patient.lefs_score %}
+        <div class="text-center py-4 bg-teal-lt border border-teal-subtle rounded mb-4">
+          <span class="text-uppercase text-teal font-weight-bold small tracking-wider">LEFS Score (0-80)</span>
+          <div class="display-1 font-weight-bold text-teal my-2">{{ patient.lefs_score.calculated_score or 'Incomplete' }}</div>
+          <span class="badge bg-teal text-white px-3 py-1">Baseline Assessment</span>
+        </div>
+        
+        <h4 class="card-title text-muted text-uppercase fs-6 mb-3">Question Response breakdown</h4>
+        <div class="table-responsive border rounded" style="max-height: 250px; overflow-y: auto;">
+          <table class="table table-sm table-striped card-table table-vcenter">
+            <thead>
+              <tr>
+                <th class="w-1">Q#</th>
+                <th>LEFS Assessment Item</th>
+                <th class="text-end w-1">Response</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for i in range(1, 21) %}
+              {% set val = getattr(patient.lefs_score, 'item_' ~ i) if getattr else patient.lefs_score['item_' ~ i] %}
+              <tr>
+                <td class="text-muted font-monospace">Q{{ i }}</td>
+                <td class="small">LEFS Question {{ i }}</td>
+                <td class="text-end fw-bold text-dark">{{ val or 'N/A' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Joel Matta Radiographic Score Display -->
+        {% elif (patient.fracture_region.value in ['Pelvis', 'Acetabulum'] or patient.fracture_region in ['Pelvis', 'Acetabulum']) and patient.joel_matta_score %}
+        <div class="text-center py-3 bg-purple-lt border border-purple-subtle rounded mb-4">
+          <span class="text-uppercase text-purple font-weight-bold small tracking-wider">Joel Matta Radiographic Status</span>
+          <div class="h2 font-weight-bold text-purple my-2">Evaluation Completed</div>
+          <span class="badge bg-purple text-white px-3 py-1">Baseline Radiographs</span>
+        </div>
+        
+        <div class="datagrid">
+          <div class="datagrid-item">
+            <div class="datagrid-title">Articular Step-off</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.joel_matta_score.articular_step_off.value }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Articular Gap</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.joel_matta_score.articular_gap.value }}</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Acetabular Roof Angle</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.joel_matta_score.acetabular_roof_angle.value }}&deg;</div>
+          </div>
+          <div class="datagrid-item">
+            <div class="datagrid-title">Joint Congruency</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.joel_matta_score.joint_congruency.value }}</div>
+          </div>
+          <div class="datagrid-item col-span-2">
+            <div class="datagrid-title">Osteoarthritis Progression</div>
+            <div class="datagrid-content fw-bold text-dark">{{ patient.joel_matta_score.osteoarthritis_progression.value }}</div>
+          </div>
+        </div>
+
+        {% else %}
+        <div class="text-center py-5">
+          <i class="ti ti-activity-heartbeat text-muted" style="font-size: 3rem;"></i>
+          <p class="mt-2 mb-0 text-muted fw-semibold">No baseline clinical outcome score sheet is recorded.</p>
+          <p class="small text-muted">A baseline score sheet was not filled out during CRF registration.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Card 4: 3D Fabrication Media Section -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-yellow-lt d-flex align-items-center">
+        <i class="ti ti-3d-cube-sphere text-warning me-2 fs-2"></i>
+        <h3 class="card-title text-warning-emphasis fw-bold mb-0">Custom Fabricated 3D Model</h3>
+      </div>
+      <div class="card-body text-center py-4">
+        {% if patient.custom_fabricated_model_path %}
+        <div class="mb-3">
+          <span class="avatar avatar-lg bg-success-lt rounded-circle">
+            <i class="ti ti-circle-check fs-2 text-success"></i>
+          </span>
+        </div>
+        <h3 class="fw-bold mb-1">Anatomical Model Uploaded</h3>
+        <p class="text-muted small mb-3">A virtual surgical guide/custom implant model is attached to this record.</p>
+        <a href="/periarticular-rct/patient/{{ patient.id }}/download-model" class="btn btn-primary d-inline-flex align-items-center shadow-sm">
+          <i class="ti ti-download me-1 fs-3"></i> Download 3D Model
+        </a>
+        {% else %}
+        <div class="mb-3">
+          <span class="avatar avatar-lg bg-yellow-lt rounded-circle">
+            <i class="ti ti-alert-triangle fs-2 text-warning"></i>
+          </span>
+        </div>
+        <h3 class="fw-bold mb-1 text-muted">No Model Uploaded</h3>
+        <p class="text-muted small mb-0">No virtual surgical guide or implant model file is attached to this patient registration.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

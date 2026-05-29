@@ -12,6 +12,7 @@ class TestPeriarticularRCTModule(unittest.TestCase):
         # Create a test Flask app instance
         self.app = Flask(__name__)
         self.app.config['TESTING'] = True
+        self.app.config['SECRET_KEY'] = 'dev-secret-key'
         self.app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
         self.app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
@@ -173,7 +174,7 @@ class TestPeriarticularRCTModule(unittest.TestCase):
             "articular_step_off": "<=1mm",
             "articular_gap": "0mm",
             "acetabular_roof_angle": "10-15",
-            "joint_congruency": "Congruent",
+            "joint_congruency": "Anatomic",
             "osteoarthritis_progression": "None"
         }
         response_joel = self.client.post(
@@ -253,6 +254,80 @@ class TestPeriarticularRCTModule(unittest.TestCase):
         # Verify both Uploaded and Pending badges are present
         self.assertIn("Uploaded", html_content)
         self.assertIn("Pending", html_content)
+
+    def test_add_patient_form_get_route(self):
+        """
+        Verifies GET /patients/new returns the add patient HTML page.
+        """
+        response = self.client.get('/periarticular-rct/patients/new')
+        self.assertEqual(response.status_code, 200)
+        html_content = response.data.decode('utf-8')
+        self.assertIn("Patient Case Record Form (CRF) Registration", html_content)
+        self.assertIn("dash-section", html_content)
+        self.assertIn("lefs-section", html_content)
+        self.assertIn("joel_matta-section", html_content)
+
+    def test_create_patient_via_form_post_with_dash_score_and_blood_loss(self):
+        """
+        Verifies POST /patients with form data saves patient, baseline DASH score, and blood loss.
+        """
+        form_data = {
+            "name": "David Miller",
+            "cr_no": "CR-2026-1111",
+            "randomisation_no": "RND-888",
+            "age": "29",
+            "gender": "Male",
+            "diagnosis": "Radial head fracture",
+            "fracture_region": "Upper Limb",
+            "mechanism_of_injury": "Biking accident",
+            "treatment": "Splinting",
+            "pre_op_hb": "15.0",
+            "post_op_hb": "12.0",
+            "patient_weight_kg": "70.0"
+        }
+        # Populate all 30 DASH items with value 2
+        for i in range(1, 31):
+            form_data[f"dash_item_{i}"] = "2"
+
+        response = self.client.post(
+            '/periarticular-rct/patients',
+            data=form_data,
+            content_type='multipart/form-data'
+        )
+        # Should redirect to patient details view upon successful form submission
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/periarticular-rct/patient/', response.headers['Location'])
+
+        # Verify database record
+        patient = PatientCRF.query.filter_by(cr_no="CR-2026-1111").first()
+        self.assertIsNotNone(patient)
+        self.assertEqual(patient.name, "David Miller")
+        self.assertEqual(patient.fracture_region, FractureRegion.UPPER_LIMB)
+        
+        # Verify DASH score
+        self.assertEqual(len(patient.dash_scores), 1)
+        dash_score = patient.dash_scores[0]
+        self.assertEqual(dash_score.visit, AssessmentInterval.BASELINE)
+        self.assertEqual(dash_score.calculated_score, 25.0)
+
+        # Verify Blood Loss
+        self.assertEqual(len(patient.blood_loss_records), 1)
+        blood_loss = patient.blood_loss_records[0]
+        self.assertEqual(blood_loss.visit, AssessmentInterval.BASELINE)
+        self.assertEqual(blood_loss.pre_op_hb, 15.0)
+        self.assertEqual(blood_loss.post_op_hb, 12.0)
+        self.assertEqual(blood_loss.patient_weight_kg, 70.0)
+        self.assertEqual(blood_loss.estimated_blood_loss, 1088.89)
+
+        # Verify GET /patient/<id> details view
+        response_detail = self.client.get(f'/periarticular-rct/patient/{patient.id}')
+        self.assertEqual(response_detail.status_code, 200)
+        html_content = response_detail.data.decode('utf-8')
+        self.assertIn("David Miller", html_content)
+        self.assertIn("CR-2026-1111", html_content)
+        self.assertIn("1088.89", html_content)
+        self.assertIn("DASH Score (0-100)", html_content)
+        self.assertIn("25.00", html_content)
 
 if __name__ == '__main__':
     unittest.main()

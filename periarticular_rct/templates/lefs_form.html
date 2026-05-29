@@ -1,8 +1,3 @@
-{% extends "base.html" %}
-
-{% block title %}LEFS Score Questionnaire - Periarticular RCT{% endblock %}
-
-{% block content %}
 {% set lefs_questions = [
     "Any of your usual work, housework, or school activities.",
     "Your usual hobbies, recreational or sporting activities.",
@@ -26,82 +21,67 @@
     "Rolling over in bed."
 ] %}
 
-<div class="row justify-content-center">
-  <div class="col-12">
-    <!-- Live Score Banner (Sticky for ease of use when scrolling) -->
-    <div class="alert alert-info d-flex align-items-center justify-content-between mb-4 sticky-top shadow-sm py-3" style="top: 15px; z-index: 1020; background: rgba(244, 246, 250, 0.95); backdrop-filter: blur(8px); border: 1px solid var(--tblr-border-color);">
-      <div class="d-flex align-items-center">
-        <i class="ti ti-activity-heartbeat text-primary me-3" style="font-size: 2.25rem;"></i>
-        <div>
-          <h4 class="alert-title mb-1 fw-bold text-dark">Live Score Tracking</h4>
-          <p class="text-muted small mb-0 d-none d-sm-block">Select difficulty ratings for all 20 tasks to compute the final clinical score.</p>
-        </div>
-      </div>
-      <div class="text-end ps-3">
-        <span class="h1 mb-0 text-primary font-weight-bold" id="lefs-live-score-display">0</span>
-        <span class="h3 mb-0 text-muted">/ 80</span>
-      </div>
+<!-- Live Score Banner (Sticky for ease of use when scrolling) -->
+<div class="alert alert-info d-flex align-items-center justify-content-between mb-4 sticky-top shadow-sm py-3" style="top: 15px; z-index: 1020; background: rgba(244, 246, 250, 0.95); backdrop-filter: blur(8px); border: 1px solid var(--tblr-border-color);">
+  <div class="d-flex align-items-center">
+    <i class="ti ti-activity-heartbeat text-primary me-3" style="font-size: 2.25rem;"></i>
+    <div>
+      <h4 class="alert-title mb-1 fw-bold text-dark">Live Score Tracking (LEFS)</h4>
+      <p class="text-muted small mb-0 d-none d-sm-block">Select difficulty ratings for all 20 tasks to compute the final clinical score.</p>
     </div>
-
-    <!-- Questionnaire Card Form -->
-    <form class="card" action="#" method="POST">
-      <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between">
-        <div class="d-flex align-items-center">
-          <i class="ti ti-checklist me-2 fs-2 text-warning"></i>
-          <h3 class="card-title text-white mb-0">Lower Extremity Functional Scale (LEFS)</h3>
-        </div>
-        <span class="badge bg-yellow text-dark">Score Scale: 0 to 4</span>
-      </div>
-
-      <!-- Rating Scale Legend Header -->
-      <div class="bg-light p-3 border-bottom">
-        <div class="row g-2 text-center text-muted small font-weight-medium">
-          <div class="col"><strong>0</strong>: Extreme Difficulty / Unable</div>
-          <div class="col"><strong>1</strong>: Quite a bit of Difficulty</div>
-          <div class="col"><strong>2</strong>: Moderate Difficulty</div>
-          <div class="col"><strong>3</strong>: A Little bit of Difficulty</div>
-          <div class="col"><strong>4</strong>: No Difficulty</div>
-        </div>
-      </div>
-
-      <!-- Questionnaire Rows -->
-      <div class="card-body p-0">
-        {% for question in lefs_questions %}
-        <div class="row align-items-center py-3 px-4 m-0 border-bottom lefs-row">
-          <div class="col-md-7 col-12 mb-3 mb-md-0">
-            <span class="text-muted font-monospace me-2">Q{{ loop.index }}.</span>
-            <span class="text-dark font-weight-medium">{{ question }}</span>
-          </div>
-          <div class="col-md-5 col-12 text-md-end">
-            <!-- Custom Touch-Friendly Radio Selectgroup -->
-            <div class="form-selectgroup selectgroup-pills">
-              {% for val in range(0, 5) %}
-              <label class="form-selectgroup-item">
-                <input type="radio" name="lefs_item_{{ loop.parent.index }}" value="{{ val }}" class="form-selectgroup-input lefs-radio" required>
-                <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">{{ val }}</span>
-              </label>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="card-footer bg-light d-flex justify-content-between">
-        <a href="/periarticular-rct/dashboard" class="btn btn-link link-secondary">
-          <i class="ti ti-arrow-left me-1"></i> Cancel & Return
-        </a>
-        <button type="submit" class="btn btn-primary d-flex align-items-center">
-          <i class="ti ti-checkbox me-1"></i> Submit LEFS Score Record
-        </button>
-      </div>
-    </form>
+  </div>
+  <div class="text-end ps-3">
+    <span class="h1 mb-0 text-primary font-weight-bold" id="lefs-live-score-display">0</span>
+    <span class="h3 mb-0 text-muted">/ 80</span>
   </div>
 </div>
-{% endblock %}
 
-{% block scripts %}
+<!-- Questionnaire Card -->
+<div class="card" id="lefs-score-form">
+  <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+      <i class="ti ti-checklist me-2 fs-2 text-warning"></i>
+      <h3 class="card-title text-white mb-0">Lower Extremity Functional Scale (LEFS)</h3>
+    </div>
+    <span class="badge bg-yellow text-dark">Score Scale: 0 to 4</span>
+  </div>
+
+  <!-- Rating Scale Legend Header -->
+  <div class="bg-light p-3 border-bottom">
+    <div class="row g-2 text-center text-muted small font-weight-medium">
+      <div class="col"><strong>0</strong>: Extreme Difficulty / Unable</div>
+      <div class="col"><strong>1</strong>: Quite a bit of Difficulty</div>
+      <div class="col"><strong>2</strong>: Moderate Difficulty</div>
+      <div class="col"><strong>3</strong>: A Little bit of Difficulty</div>
+      <div class="col"><strong>4</strong>: No Difficulty</div>
+    </div>
+  </div>
+
+  <!-- Questionnaire Rows -->
+  <div class="card-body p-0">
+    {% for question in lefs_questions %}
+    {% set q_num = loop.index %}
+    <div class="row align-items-center py-3 px-4 m-0 border-bottom lefs-row">
+      <div class="col-md-7 col-12 mb-3 mb-md-0">
+        <span class="text-muted font-monospace me-2">Q{{ q_num }}.</span>
+        <span class="text-dark font-weight-medium">{{ question }}</span>
+      </div>
+      <div class="col-md-5 col-12 text-md-end">
+        <!-- Custom Touch-Friendly Radio Selectgroup -->
+        <div class="form-selectgroup selectgroup-pills">
+          {% for val in range(0, 5) %}
+          <label class="form-selectgroup-item">
+            <input type="radio" name="lefs_item_{{ q_num }}" value="{{ val }}" class="form-selectgroup-input lefs-radio" required>
+            <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">{{ val }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
 <script>
   document.addEventListener('DOMContentLoaded', function () {
       const radios = document.querySelectorAll('.lefs-radio');
@@ -131,11 +111,16 @@
           }
       }
 
-      radios.forEach(radio => {
-          radio.addEventListener('change', calculateLefsLive);
-      });
+      // Use event delegation or attach listeners to the container
+      const container = document.getElementById('lefs-score-form');
+      if (container) {
+          container.addEventListener('change', calculateLefsLive);
+      } else {
+          radios.forEach(radio => {
+              radio.addEventListener('change', calculateLefsLive);
+          });
+      }
 
       calculateLefsLive();
   });
 </script>
-{% endblock %}

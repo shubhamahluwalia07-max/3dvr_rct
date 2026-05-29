@@ -1,0 +1,220 @@
+{% set dash_questions = [
+  {"id": 1, "text": "Open a tight or new jar.", "type": "activity"},
+  {"id": 2, "text": "Write.", "type": "activity"},
+  {"id": 3, "text": "Turn a key.", "type": "activity"},
+  {"id": 4, "text": "Prepare a meal.", "type": "activity"},
+  {"id": 5, "text": "Push open a heavy door.", "type": "activity"},
+  {"id": 6, "text": "Place an object on a shelf above your head.", "type": "activity"},
+  {"id": 7, "text": "Do heavy household chores (e.g., wash walls, wash floors).", "type": "activity"},
+  {"id": 8, "text": "Garden or do yard work.", "type": "activity"},
+  {"id": 9, "text": "Make a bed.", "type": "activity"},
+  {"id": 10, "text": "Carry a shopping bag or briefcase.", "type": "activity"},
+  {"id": 11, "text": "Carry a heavy object (over 10 lbs).", "type": "activity"},
+  {"id": 12, "text": "Change a lightbulb overhead.", "type": "activity"},
+  {"id": 13, "text": "Wash or blow dry your hair.", "type": "activity"},
+  {"id": 14, "text": "Wash your back.", "type": "activity"},
+  {"id": 15, "text": "Put on a pullover sweater.", "type": "activity"},
+  {"id": 16, "text": "Use a knife to cut food.", "type": "activity"},
+  {"id": 17, "text": "Recreational activities requiring little effort (e.g., card playing, knitting, etc.).", "type": "activity"},
+  {"id": 18, "text": "Recreational activities with force/impact through arm/hand (e.g., golf, hammering, tennis).", "type": "activity"},
+  {"id": 19, "text": "Recreational activities moving arm freely (e.g., frisbee, badminton).", "type": "activity"},
+  {"id": 20, "text": "Manage transportation needs (getting from one place to another).", "type": "activity"},
+  {"id": 21, "text": "Sexual activities.", "type": "activity"},
+  {"id": 22, "text": "To what extent has your arm, shoulder or hand problem interfered with normal social activities?", "type": "social"},
+  {"id": 23, "text": "Were you limited in your work or other daily activities as a result of your problem?", "type": "work"},
+  {"id": 24, "text": "Arm, shoulder or hand pain.", "type": "symptom"},
+  {"id": 25, "text": "Arm, shoulder or hand pain during specific activities.", "type": "symptom"},
+  {"id": 26, "text": "Tingling (needles and pins) in your arm, shoulder or hand.", "type": "symptom"},
+  {"id": 27, "text": "Weakness in your arm, shoulder or hand.", "type": "symptom"},
+  {"id": 28, "text": "Stiffness in your arm, shoulder or hand.", "type": "symptom"},
+  {"id": 29, "text": "How much difficulty have you had sleeping because of pain in your arm, shoulder or hand?", "type": "sleep"},
+  {"id": 30, "text": "I feel less capable, less confident or less useful because of my problem.", "type": "confidence"}
+] %}
+
+<!-- Live Score Sticky Banner -->
+<div class="alert alert-info d-flex align-items-center justify-content-between mb-4 sticky-top shadow-sm py-3" style="top: 15px; z-index: 1020; background: rgba(244, 246, 250, 0.95); backdrop-filter: blur(8px); border: 1px solid var(--tblr-border-color);">
+  <div class="d-flex align-items-center">
+    <i class="ti ti-activity-heartbeat text-primary me-3" style="font-size: 2.25rem;"></i>
+    <div>
+      <h4 class="alert-title mb-1 fw-bold text-dark">Live Score Tracking (DASH)</h4>
+      <p class="text-muted small mb-0 d-none d-sm-block">Calculated in real-time. Minimum 27 completed items required to compute clinical score.</p>
+    </div>
+  </div>
+  <div class="text-end ps-3 d-flex align-items-center gap-2">
+    <span class="badge bg-secondary text-white px-2 py-1" id="dash-answered-badge">0/30 Answered</span>
+    <span class="h2 mb-0 text-primary font-weight-bold" id="dash-live-score-display">Incomplete</span>
+    <span class="h3 mb-0 text-muted">/ 100</span>
+  </div>
+</div>
+
+<!-- DASH Questionnaire Card -->
+<div class="card mb-4" id="dash-score-form">
+  <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+      <i class="ti ti-checklist me-2 fs-2 text-warning"></i>
+      <h3 class="card-title text-white mb-0">Disabilities of the Arm, Shoulder and Hand (DASH)</h3>
+    </div>
+    <!-- Fixed Badge displaying Live Score -->
+    <span class="badge bg-blue text-blue-fg p-2" id="dash-fixed-score-badge" style="font-size: 0.9rem;">
+      Live Score: 0.00 / 100
+    </span>
+  </div>
+
+  <!-- Detailed Legend Header for Quick Reference -->
+  <div class="bg-light p-3 border-bottom">
+    <div class="row row-cols-2 row-cols-md-5 g-2 text-center text-muted small font-weight-medium">
+      <div class="col"><strong>1</strong>: No Difficulty / None</div>
+      <div class="col"><strong>2</strong>: Mild Difficulty / Mild</div>
+      <div class="col"><strong>3</strong>: Moderate Difficulty</div>
+      <div class="col"><strong>4</strong>: Severe Difficulty / Severe</div>
+      <div class="col"><strong>5</strong>: Unable / Extreme / Strongly Agree</div>
+    </div>
+  </div>
+
+  <div class="card-body p-4">
+    <!-- Two Column Layout for 30 Questions -->
+    <div class="row g-4">
+      <!-- Left Column (Q1 - Q15) -->
+      <div class="col-lg-6 border-lg-end pe-lg-4">
+        {% for q in dash_questions[:15] %}
+        <div class="py-3 border-bottom dash-row">
+          <div class="mb-2">
+            <span class="text-muted font-monospace me-1">Q{{ q.id }}.</span>
+            <span class="text-dark font-weight-medium">{{ q.text }}</span>
+            {% if q.type == 'social' %}
+              <span class="badge bg-purple-lt ms-1">Social</span>
+            {% elif q.type == 'work' %}
+              <span class="badge bg-indigo-lt ms-1">Work</span>
+            {% elif q.type == 'symptom' %}
+              <span class="badge bg-red-lt ms-1">Symptom</span>
+            {% elif q.type == 'sleep' %}
+              <span class="badge bg-teal-lt ms-1">Sleep</span>
+            {% elif q.type == 'confidence' %}
+              <span class="badge bg-orange-lt ms-1">Confidence</span>
+            {% endif %}
+          </div>
+          <div>
+            <!-- Custom Touch-Friendly Radio Selectgroup -->
+            <div class="form-selectgroup selectgroup-pills">
+              {% for val in range(1, 6) %}
+              <label class="form-selectgroup-item">
+                <input type="radio" name="dash_item_{{ q.id }}" value="{{ val }}" class="form-selectgroup-input dash-radio" required>
+                <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">{{ val }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Right Column (Q16 - Q30) -->
+      <div class="col-lg-6 ps-lg-4">
+        {% for q in dash_questions[15:] %}
+        <div class="py-3 border-bottom dash-row">
+          <div class="mb-2">
+            <span class="text-muted font-monospace me-1">Q{{ q.id }}.</span>
+            <span class="text-dark font-weight-medium">{{ q.text }}</span>
+            {% if q.type == 'social' %}
+              <span class="badge bg-purple-lt ms-1">Social</span>
+            {% elif q.type == 'work' %}
+              <span class="badge bg-indigo-lt ms-1">Work</span>
+            {% elif q.type == 'symptom' %}
+              <span class="badge bg-red-lt ms-1">Symptom</span>
+            {% elif q.type == 'sleep' %}
+              <span class="badge bg-teal-lt ms-1">Sleep</span>
+            {% elif q.type == 'confidence' %}
+              <span class="badge bg-orange-lt ms-1">Confidence</span>
+            {% endif %}
+          </div>
+          <div>
+            <!-- Custom Touch-Friendly Radio Selectgroup -->
+            <div class="form-selectgroup selectgroup-pills">
+              {% for val in range(1, 6) %}
+              <label class="form-selectgroup-item">
+                <input type="radio" name="dash_item_{{ q.id }}" value="{{ val }}" class="form-selectgroup-input dash-radio" required>
+                <span class="form-selectgroup-label px-3 py-2 font-weight-semibold">{{ val }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+      const radios = document.querySelectorAll('.dash-radio');
+      const scoreDisplay = document.getElementById('dash-live-score-display');
+      const fixedScoreBadge = document.getElementById('dash-fixed-score-badge');
+      const answeredBadge = document.getElementById('dash-answered-badge');
+      const totalQuestions = 30;
+      const minRequired = 27;
+
+      function calculateDashLive() {
+          let sum = 0;
+          let answeredCount = 0;
+
+          for (let i = 1; i <= totalQuestions; i++) {
+              const checked = document.querySelector(`input[name="dash_item_${i}"]:checked`);
+              if (checked) {
+                  sum += parseInt(checked.value, 10);
+                  answeredCount++;
+              }
+          }
+
+          if (answeredBadge) {
+              answeredBadge.textContent = `${answeredCount}/${totalQuestions} Answered`;
+              if (answeredCount >= minRequired) {
+                  answeredBadge.classList.remove('bg-secondary');
+                  answeredBadge.classList.add('bg-success');
+              } else {
+                  answeredBadge.classList.remove('bg-success');
+                  answeredBadge.classList.add('bg-secondary');
+              }
+          }
+
+          if (answeredCount >= minRequired) {
+              // Formula: (((Sum of completed responses) / Number of completed responses) - 1) * 25
+              const dashScore = (((sum / answeredCount) - 1.0) * 25.0).toFixed(2);
+              
+              if (scoreDisplay) {
+                  scoreDisplay.textContent = dashScore;
+                  scoreDisplay.classList.remove('text-primary');
+                  scoreDisplay.classList.add('text-success');
+              }
+              if (fixedScoreBadge) {
+                  fixedScoreBadge.textContent = `Live Score: ${dashScore} / 100`;
+                  fixedScoreBadge.classList.remove('bg-blue');
+                  fixedScoreBadge.classList.add('bg-success');
+              }
+          } else {
+              if (scoreDisplay) {
+                  scoreDisplay.textContent = "Incomplete";
+                  scoreDisplay.classList.remove('text-success');
+                  scoreDisplay.classList.add('text-primary');
+              }
+              if (fixedScoreBadge) {
+                  fixedScoreBadge.textContent = `Live Score: Incomplete / 100`;
+                  fixedScoreBadge.classList.remove('bg-success');
+                  fixedScoreBadge.classList.add('bg-blue');
+              }
+          }
+      }
+
+      // Attach event listener using delegation on the DASH form wrapper
+      const formWrapper = document.getElementById('dash-score-form');
+      if (formWrapper) {
+          formWrapper.addEventListener('change', calculateDashLive);
+      } else {
+          radios.forEach(radio => {
+              radio.addEventListener('change', calculateDashLive);
+          });
+      }
+
+      calculateDashLive();
+  });
+</script>
