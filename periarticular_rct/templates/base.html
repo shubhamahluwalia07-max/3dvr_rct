@@ -78,11 +78,15 @@
                       <span class="me-3 text-muted"><i class="ti ti-layout-dashboard fs-2"></i></span>
                       Patient Dashboard
                     </a>
+                    <a class="list-group-item list-group-item-action d-flex align-items-center {% block nav_analytics_active %}{% endblock %}" href="{{ url_for('periarticular_rct.analytics') }}">
+                      <span class="me-3 text-muted"><i class="ti ti-chart-bar fs-2"></i></span>
+                      Trial Analytics
+                    </a>
                     <a class="list-group-item list-group-item-action d-flex align-items-center {% block nav_add_crf_active %}{% endblock %}" href="/periarticular-rct/patients/new">
                       <span class="me-3 text-muted"><i class="ti ti-user-plus fs-2"></i></span>
                       Add New CRF
                     </a>
-                    <a class="list-group-item list-group-item-action d-flex align-items-center {% block nav_export_active %}{% endblock %}" href="#">
+                    <a class="list-group-item list-group-item-action d-flex align-items-center {% block nav_export_active %}{% endblock %}" href="{{ url_for('periarticular_rct.export_center') }}">
                       <span class="me-3 text-muted"><i class="ti ti-download fs-2"></i></span>
                       Export Data
                     </a>

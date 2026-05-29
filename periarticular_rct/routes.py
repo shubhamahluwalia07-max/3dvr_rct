@@ -1,4 +1,7 @@
-from flask import request, jsonify, render_template, redirect, url_for, flash, current_app, send_from_directory
+import csv
+import io
+from sqlalchemy import func
+from flask import request, jsonify, render_template, redirect, url_for, flash, current_app, send_from_directory, Response
 from . import periarticular_rct_bp
 from .models import (
     db, PatientCRF, DashScore, LefsScore, JoelMattaScore, PicadoLopezBloodLoss,
@@ -539,3 +542,187 @@ def patient_dashboard():
     """
     patients = PatientCRF.query.all()
     return render_template('dashboard.html', patients=patients)
+
+
+@periarticular_rct_bp.route('/export-center', methods=['GET'])
+def export_center():
+    """
+    Renders the Data Export Center showing counts of records in each dataset.
+    """
+    counts = {
+        'crf': PatientCRF.query.count(),
+        'dash': DashScore.query.count(),
+        'lefs': LefsScore.query.count(),
+        'blood_loss': PicadoLopezBloodLoss.query.count(),
+        'joel_matta': JoelMattaScore.query.count()
+    }
+    return render_template('export_data.html', counts=counts)
+
+
+@periarticular_rct_bp.route('/export/<dataset_name>', methods=['GET'])
+def export_dataset(dataset_name):
+    """
+    Streams the requested dataset as a CSV file download.
+    """
+    if dataset_name not in ['crf', 'dash', 'lefs', 'blood_loss', 'joel_matta']:
+        flash(f"Invalid dataset: {dataset_name}", "warning")
+        return redirect(url_for('periarticular_rct.export_center'))
+
+    # Setup headers and data query based on dataset_name
+    if dataset_name == 'crf':
+        headers = ['ID', 'Name', 'CR_No', 'Randomisation_No', 'Age', 'Gender', 'Diagnosis', 'Fracture_Region', 'Treatment']
+        records = PatientCRF.query.all()
+        def get_row(p):
+            return [
+                p.id,
+                p.name,
+                p.cr_no,
+                p.randomisation_no,
+                p.age,
+                p.gender.value if p.gender else '',
+                p.diagnosis or '',
+                p.fracture_region.value if p.fracture_region else '',
+                p.treatment or ''
+            ]
+    elif dataset_name == 'dash':
+        headers = ['ID', 'Patient_ID', 'CR_No', 'Randomisation_No', 'Visit', 'Date_Completed'] + [f'item_{i}' for i in range(1, 31)] + ['Calculated_Score']
+        records = DashScore.query.all()
+        def get_row(r):
+            p = r.patient
+            row = [
+                r.id,
+                r.patient_id,
+                p.cr_no if p else '',
+                p.randomisation_no if p else '',
+                r.visit.value if r.visit else '',
+                r.date_completed.isoformat() if r.date_completed else ''
+            ]
+            for i in range(1, 31):
+                val = getattr(r, f'item_{i}')
+                row.append(val if val is not None else '')
+            row.append(r.calculated_score if r.calculated_score is not None else '')
+            return row
+    elif dataset_name == 'lefs':
+        headers = ['ID', 'Patient_ID', 'CR_No', 'Randomisation_No', 'Visit', 'Date_Completed'] + [f'item_{i}' for i in range(1, 21)] + ['Calculated_Score']
+        records = LefsScore.query.all()
+        def get_row(r):
+            p = r.patient
+            row = [
+                r.id,
+                r.patient_id,
+                p.cr_no if p else '',
+                p.randomisation_no if p else '',
+                r.visit.value if r.visit else '',
+                r.date_completed.isoformat() if r.date_completed else ''
+            ]
+            for i in range(1, 21):
+                val = getattr(r, f'item_{i}')
+                row.append(val if val is not None else '')
+            row.append(r.calculated_score if r.calculated_score is not None else '')
+            return row
+    elif dataset_name == 'blood_loss':
+        headers = ['ID', 'Patient_ID', 'CR_No', 'Randomisation_No', 'Visit', 'Date_Completed', 'Pre_Op_Hb', 'Post_Op_Hb', 'Patient_Weight_KG', 'Estimated_Blood_Loss_ML']
+        records = PicadoLopezBloodLoss.query.all()
+        def get_row(r):
+            p = r.patient
+            return [
+                r.id,
+                r.patient_id,
+                p.cr_no if p else '',
+                p.randomisation_no if p else '',
+                r.visit.value if r.visit else '',
+                r.date_completed.isoformat() if r.date_completed else '',
+                r.pre_op_hb if r.pre_op_hb is not None else '',
+                r.post_op_hb if r.post_op_hb is not None else '',
+                r.patient_weight_kg if r.patient_weight_kg is not None else '',
+                r.estimated_blood_loss if r.estimated_blood_loss is not None else ''
+            ]
+    elif dataset_name == 'joel_matta':
+        headers = ['ID', 'Patient_ID', 'CR_No', 'Randomisation_No', 'Visit', 'Date_Completed', 'Articular_Step_Off', 'Articular_Gap', 'Acetabular_Roof_Angle', 'Joint_Congruency', 'Osteoarthritis_Progression']
+        records = JoelMattaScore.query.all()
+        def get_row(r):
+            p = r.patient
+            return [
+                r.id,
+                r.patient_id,
+                p.cr_no if p else '',
+                p.randomisation_no if p else '',
+                r.visit.value if r.visit else '',
+                r.date_completed.isoformat() if r.date_completed else '',
+                r.articular_step_off.value if r.articular_step_off else '',
+                r.articular_gap.value if r.articular_gap else '',
+                r.acetabular_roof_angle.value if r.acetabular_roof_angle else '',
+                r.joint_congruency.value if r.joint_congruency else '',
+                r.osteoarthritis_progression.value if r.osteoarthritis_progression else ''
+            ]
+
+    # Generator function for streaming CSV content
+    def generate_csv():
+        output = io.StringIO()
+        writer = csv.writer(output)
+        
+        # Write headers
+        writer.writerow(headers)
+        yield output.getvalue()
+        output.seek(0)
+        output.truncate(0)
+        
+        # Stream records
+        for record in records:
+            writer.writerow(get_row(record))
+            yield output.getvalue()
+            output.seek(0)
+            output.truncate(0)
+
+    filename = f"{dataset_name}_export.csv"
+    response = Response(generate_csv(), mimetype='text/csv')
+    response.headers['Content-Disposition'] = f'attachment; filename={filename}'
+    return response
+
+
+@periarticular_rct_bp.route('/analytics', methods=['GET'])
+def analytics():
+    """
+    Renders the Visual Analytics Dashboard for the RCT trial.
+    Calculates trial KPIs and data distributions for Donut and Bar charts.
+    """
+    # 1. Total Enrolled Patients
+    total_patients = PatientCRF.query.count()
+
+    # 2. Fracture Region Distribution
+    results = db.session.query(
+        PatientCRF.fracture_region,
+        func.count(PatientCRF.id)
+    ).group_by(PatientCRF.fracture_region).all()
+
+    region_distribution = {region.value: 0 for region in FractureRegion}
+    for region, count in results:
+        if region:
+            region_distribution[region.value] = count
+
+    # 3. Average Blood Loss & Region Blood Loss
+    blood_losses = PicadoLopezBloodLoss.query.all()
+    valid_losses = [b.estimated_blood_loss for b in blood_losses if b.estimated_blood_loss is not None]
+    avg_blood_loss = sum(valid_losses) / len(valid_losses) if valid_losses else 0.0
+
+    # Calculate average blood loss by fracture region
+    region_blood_losses = {region.value: [] for region in FractureRegion}
+    for b in blood_losses:
+        if b.patient and b.patient.fracture_region and b.estimated_blood_loss is not None:
+            region_blood_losses[b.patient.fracture_region.value].append(b.estimated_blood_loss)
+
+    avg_blood_loss_by_region = {}
+    for region_val, losses in region_blood_losses.items():
+        avg_blood_loss_by_region[region_val] = round(sum(losses) / len(losses), 2) if losses else 0.0
+
+    # 4. Pending 3D Models
+    pending_models = PatientCRF.query.filter(PatientCRF.custom_fabricated_model_path.is_(None)).count()
+
+    return render_template(
+        'analytics.html',
+        total_patients=total_patients,
+        region_distribution=region_distribution,
+        avg_blood_loss=round(avg_blood_loss, 2),
+        avg_blood_loss_by_region=avg_blood_loss_by_region,
+        pending_models=pending_models
+    )

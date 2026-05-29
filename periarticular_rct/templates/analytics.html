@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Trial Analytics & Progress - Periarticular RCT{% endblock %}
+
+{% block nav_analytics_active %}active{% endblock %}
+
+{% block head %}
+<!-- ApexCharts CDN -->
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+  <!-- Page header -->
+  <div class="page-header d-print-none mb-4">
+    <div class="row align-items-center">
+      <div class="col">
+        <h2 class="page-title text-primary">
+          <i class="ti ti-chart-bar me-2"></i>Trial Analytics & Progress
+        </h2>
+        <div class="text-muted mt-1">Real-time indicators, enrolment trends, and comparative outcome distributions.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 1: KPI Cards -->
+  <div class="row row-cards mb-4">
+    <!-- Card 1: Total Enrolled -->
+    <div class="col-sm-6 col-lg-4">
+      <div class="card card-sm border-start border-primary border-3">
+        <div class="card-body">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              <span class="bg-primary text-white avatar">
+                <i class="ti ti-users fs-1"></i>
+              </span>
+            </div>
+            <div class="col">
+              <div class="font-weight-medium fs-4 text-muted">Total Enrolled</div>
+              <div class="text-dark h1 mb-0">{{ total_patients }} Patients</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Average Estimated Blood Loss -->
+    <div class="col-sm-6 col-lg-4">
+      <div class="card card-sm border-start border-danger border-3">
+        <div class="card-body">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              <span class="bg-danger text-white avatar">
+                <i class="ti ti-droplet-half-2-filled fs-1"></i>
+              </span>
+            </div>
+            <div class="col">
+              <div class="font-weight-medium fs-4 text-muted">Average Blood Loss</div>
+              <div class="text-dark h1 mb-0">{{ "%.1f"|format(avg_blood_loss) }} mL</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Pending 3D Models -->
+    <div class="col-sm-6 col-lg-4">
+      <div class="card card-sm border-start border-warning border-3">
+        <div class="card-body">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              <span class="bg-warning text-white avatar">
+                <i class="ti ti-3d-cube-sphere fs-1"></i>
+              </span>
+            </div>
+            <div class="col">
+              <div class="font-weight-medium fs-4 text-muted">Pending 3D Models</div>
+              <div class="text-dark h1 mb-0">
+                {{ pending_models }} 
+                {% if pending_models > 0 %}
+                <span class="badge bg-warning-lt fs-6 ms-2">Action Required</span>
+                {% else %}
+                <span class="badge bg-success-lt fs-6 ms-2">All Uploaded</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: Charts -->
+  <div class="row row-cards">
+    <!-- Chart 1: Fracture Region Distribution -->
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title d-flex align-items-center">
+            <i class="ti ti-chart-donut text-muted me-2"></i>Fracture Region Distribution
+          </h3>
+        </div>
+        <div class="card-body">
+          <div id="chart-region-distribution" style="min-height: 350px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart 2: Average Blood Loss by Fracture Region -->
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title d-flex align-items-center">
+            <i class="ti ti-chart-bar-popular text-muted me-2"></i>Average Blood Loss (mL) by Region
+          </h3>
+        </div>
+        <div class="card-body">
+          <div id="chart-blood-loss" style="min-height: 350px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // 1. Donut Chart - Fracture Region Distribution
+    const regionData = {{ region_distribution | tojson }};
+    const regionLabels = Object.keys(regionData);
+    const regionValues = Object.values(regionData);
+
+    const donutOptions = {
+      series: regionValues,
+      chart: {
+        type: 'donut',
+        height: 350,
+        fontFamily: 'inherit',
+        animations: {
+          enabled: true,
+          easing: 'easeinout',
+          speed: 800
+        }
+      },
+      labels: regionLabels,
+      colors: ['#206bc4', '#2fb344', '#f76707', '#f59f00', '#626976'],
+      legend: {
+        position: 'bottom',
+        fontFamily: 'inherit'
+      },
+      dataLabels: {
+        enabled: true,
+        formatter: function (val, opts) {
+          return opts.w.config.series[opts.seriesIndex];
+        }
+      },
+      tooltip: {
+        fillSeriesColor: false,
+        y: {
+          formatter: function (val) {
+            return val + " patient" + (val !== 1 ? "s" : "");
+          }
+        }
+      }
+    };
+
+    const donutChart = new ApexCharts(document.querySelector("#chart-region-distribution"), donutOptions);
+    donutChart.render();
+
+    // 2. Bar Chart - Average Blood Loss by Region
+    const bloodLossData = {{ avg_blood_loss_by_region | tojson }};
+    const bloodLabels = Object.keys(bloodLossData);
+    const bloodValues = Object.values(bloodLossData);
+
+    const barOptions = {
+      series: [{
+        name: 'Avg Blood Loss (mL)',
+        data: bloodValues
+      }],
+      chart: {
+        type: 'bar',
+        height: 350,
+        fontFamily: 'inherit',
+        toolbar: {
+          show: false
+        },
+        animations: {
+          enabled: true,
+          easing: 'easeinout',
+          speed: 800
+        }
+      },
+      plotOptions: {
+        bar: {
+          horizontal: false,
+          columnWidth: '45%',
+          borderRadius: 4,
+          distributed: true
+        }
+      },
+      colors: ['#206bc4', '#2fb344', '#f76707', '#f59f00', '#626976'],
+      dataLabels: {
+        enabled: false
+      },
+      legend: {
+        show: false
+      },
+      xaxis: {
+        categories: bloodLabels,
+        labels: {
+          style: {
+            fontFamily: 'inherit'
+          }
+        }
+      },
+      yaxis: {
+        title: {
+          text: 'Volume (mL)',
+          style: {
+            fontFamily: 'inherit'
+          }
+        },
+        labels: {
+          formatter: function (val) {
+            return val.toFixed(1) + " mL";
+          }
+        }
+      },
+      tooltip: {
+        y: {
+          formatter: function (val) {
+            return val.toFixed(2) + " mL";
+          }
+        }
+      }
+    };
+
+    const barChart = new ApexCharts(document.querySelector("#chart-blood-loss"), barOptions);
+    barChart.render();
+  });
+</script>
+{% endblock %}

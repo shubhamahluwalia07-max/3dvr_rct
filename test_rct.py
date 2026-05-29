@@ -329,5 +329,237 @@ class TestPeriarticularRCTModule(unittest.TestCase):
         self.assertIn("DASH Score (0-100)", html_content)
         self.assertIn("25.00", html_content)
 
+    def test_export_center_and_csv_generation(self):
+        """
+        Verifies GET /export-center and GET /export/<dataset_name> routes.
+        """
+        # 1. Create a patient with upper limb fracture (DASH score)
+        p1 = PatientCRF(
+            name="Alice Adams",
+            cr_no="CR-EXPORT-001",
+            randomisation_no="RND-EXPORT-001",
+            age=40,
+            gender=Gender.FEMALE,
+            diagnosis="Colles fracture",
+            fracture_region=FractureRegion.UPPER_LIMB,
+            treatment="Splinting"
+        )
+        db.session.add(p1)
+        db.session.flush()
+
+        dash = DashScore(
+            patient=p1,
+            visit=AssessmentInterval.BASELINE,
+            **{f"item_{i}": 3 for i in range(1, 31)}
+        )
+        db.session.add(dash)
+
+        # Always instantiate blood loss
+        blood1 = PicadoLopezBloodLoss(
+            patient=p1,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=14.0,
+            post_op_hb=11.0,
+            patient_weight_kg=70.0
+        )
+        db.session.add(blood1)
+
+        # 2. Create a patient with lower limb fracture (LEFS score)
+        p2 = PatientCRF(
+            name="Bob Brown",
+            cr_no="CR-EXPORT-002",
+            randomisation_no="RND-EXPORT-002",
+            age=50,
+            gender=Gender.MALE,
+            diagnosis="Tibia fracture",
+            fracture_region=FractureRegion.LOWER_LIMB,
+            treatment="Plating"
+        )
+        db.session.add(p2)
+        db.session.flush()
+
+        lefs = LefsScore(
+            patient=p2,
+            visit=AssessmentInterval.BASELINE,
+            **{f"item_{i}": 4 for i in range(1, 21)}
+        )
+        db.session.add(lefs)
+
+        blood2 = PicadoLopezBloodLoss(
+            patient=p2,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=15.0,
+            post_op_hb=13.0,
+            patient_weight_kg=80.0
+        )
+        db.session.add(blood2)
+
+        # 3. Create a patient with pelvis fracture (Joel Matta score)
+        p3 = PatientCRF(
+            name="Charlie Clark",
+            cr_no="CR-EXPORT-003",
+            randomisation_no="RND-EXPORT-003",
+            age=60,
+            gender=Gender.OTHER,
+            diagnosis="Pelvic ring injury",
+            fracture_region=FractureRegion.PELVIS,
+            treatment="External fixation"
+        )
+        db.session.add(p3)
+        db.session.flush()
+
+        joel = JoelMattaScore(
+            patient=p3,
+            visit=AssessmentInterval.BASELINE,
+            articular_step_off=ArticularStepOff.LE_1MM,
+            articular_gap=ArticularGap.ZERO_MM,
+            acetabular_roof_angle=AcetabularRoofAngle.TEN_TO_FIFTEEN,
+            joint_congruency=JointCongruency.ANATOMIC,
+            osteoarthritis_progression=OsteoarthritisProgression.NONE
+        )
+        db.session.add(joel)
+
+        blood3 = PicadoLopezBloodLoss(
+            patient=p3,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=13.5,
+            post_op_hb=12.0,
+            patient_weight_kg=75.0
+        )
+        db.session.add(blood3)
+
+        db.session.commit()
+
+        # Check export-center status and content
+        response = self.client.get('/periarticular-rct/export-center')
+        self.assertEqual(response.status_code, 200)
+        html = response.data.decode('utf-8')
+        self.assertIn("Data Export Center", html)
+        self.assertIn("Master Case Record Form (CRF)", html)
+        self.assertIn("3", html) # CRF count (Alice, Bob, Charlie)
+
+        # Check CRF CSV export
+        response_crf = self.client.get('/periarticular-rct/export/crf')
+        self.assertEqual(response_crf.status_code, 200)
+        self.assertEqual(response_crf.mimetype, 'text/csv')
+        self.assertIn('attachment; filename=crf_export.csv', response_crf.headers['Content-Disposition'])
+        csv_data = response_crf.data.decode('utf-8')
+        # Check standard layout headers
+        self.assertIn("ID,Name,CR_No,Randomisation_No,Age,Gender,Diagnosis,Fracture_Region,Treatment", csv_data)
+        self.assertIn("Alice Adams,CR-EXPORT-001,RND-EXPORT-001,40,Female,Colles fracture,Upper Limb,Splinting", csv_data)
+        self.assertIn("Bob Brown,CR-EXPORT-002,RND-EXPORT-002,50,Male,Tibia fracture,Lower Limb,Plating", csv_data)
+        self.assertIn("Charlie Clark,CR-EXPORT-003,RND-EXPORT-003,60,Other,Pelvic ring injury,Pelvis,External fixation", csv_data)
+
+        # Check DASH CSV export
+        response_dash = self.client.get('/periarticular-rct/export/dash')
+        self.assertEqual(response_dash.status_code, 200)
+        self.assertEqual(response_dash.mimetype, 'text/csv')
+        self.assertIn('attachment; filename=dash_export.csv', response_dash.headers['Content-Disposition'])
+        csv_dash = response_dash.data.decode('utf-8')
+        self.assertIn("ID,Patient_ID,CR_No,Randomisation_No,Visit,Date_Completed,item_1", csv_dash)
+        self.assertIn("CR-EXPORT-001", csv_dash)
+        self.assertIn("50.0", csv_dash) # Calculated score of 3 * 30 DASH
+
+        # Check LEFS CSV export
+        response_lefs = self.client.get('/periarticular-rct/export/lefs')
+        self.assertEqual(response_lefs.status_code, 200)
+        self.assertEqual(response_lefs.mimetype, 'text/csv')
+        self.assertIn('attachment; filename=lefs_export.csv', response_lefs.headers['Content-Disposition'])
+        csv_lefs = response_lefs.data.decode('utf-8')
+        self.assertIn("ID,Patient_ID,CR_No,Randomisation_No,Visit,Date_Completed,item_1", csv_lefs)
+        self.assertIn("CR-EXPORT-002", csv_lefs)
+        self.assertIn("80", csv_lefs) # Calculated score of 4 * 20 LEFS
+
+        # Check Blood Loss CSV export
+        response_blood = self.client.get('/periarticular-rct/export/blood_loss')
+        self.assertEqual(response_blood.status_code, 200)
+        self.assertEqual(response_blood.mimetype, 'text/csv')
+        self.assertIn('attachment; filename=blood_loss_export.csv', response_blood.headers['Content-Disposition'])
+        csv_blood = response_blood.data.decode('utf-8')
+        self.assertIn("ID,Patient_ID,CR_No,Randomisation_No,Visit,Date_Completed,Pre_Op_Hb,Post_Op_Hb,Patient_Weight_KG,Estimated_Blood_Loss_ML", csv_blood)
+        self.assertIn("CR-EXPORT-001", csv_blood)
+        # Pre_Op_Hb=14.0, Post_Op_Hb=11.0, patient_weight_kg=70.0
+        # EBV = 70.0 * 70 = 4900
+        # EBL = 4900 * 2 * ((14-11)/(14+11)) = 9800 * 3/25 = 1176.0
+        self.assertIn("1176.0", csv_blood)
+
+        # Check Joel Matta CSV export
+        response_joel = self.client.get('/periarticular-rct/export/joel_matta')
+        self.assertEqual(response_joel.status_code, 200)
+        self.assertEqual(response_joel.mimetype, 'text/csv')
+        self.assertIn('attachment; filename=joel_matta_export.csv', response_joel.headers['Content-Disposition'])
+        csv_joel = response_joel.data.decode('utf-8')
+        self.assertIn("ID,Patient_ID,CR_No,Randomisation_No,Visit,Date_Completed,Articular_Step_Off,Articular_Gap,Acetabular_Roof_Angle,Joint_Congruency,Osteoarthritis_Progression", csv_joel)
+        self.assertIn("CR-EXPORT-003", csv_joel)
+        self.assertIn("<=1mm,0mm,10-15,Anatomic,None", csv_joel)
+
+        # Check invalid export redirect
+        response_invalid = self.client.get('/periarticular-rct/export/invalid_name')
+        self.assertEqual(response_invalid.status_code, 302)
+        self.assertIn('/periarticular-rct/export-center', response_invalid.headers['Location'])
+
+    def test_analytics_dashboard(self):
+        """
+        Verifies GET /analytics calculates trial metrics and renders analytics.html.
+        """
+        # Create some patients with different regions and model upload statuses
+        p1 = PatientCRF(
+            name="Alice Adams",
+            cr_no="CR-ANALYTICS-001",
+            randomisation_no="RND-ANALYTICS-001",
+            age=40,
+            gender=Gender.FEMALE,
+            diagnosis="Colles fracture",
+            fracture_region=FractureRegion.UPPER_LIMB,
+            custom_fabricated_model_path="uploads/models/p1_model.stl"
+        )
+        p2 = PatientCRF(
+            name="Bob Brown",
+            cr_no="CR-ANALYTICS-002",
+            randomisation_no="RND-ANALYTICS-002",
+            age=50,
+            gender=Gender.MALE,
+            diagnosis="Tibia fracture",
+            fracture_region=FractureRegion.LOWER_LIMB,
+            custom_fabricated_model_path=None
+        )
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        # Add blood loss records for calculations
+        # p1: weight 70kg, pre_op_hb 14, post_op_hb 11 -> EBL = 1176.0 mL
+        blood1 = PicadoLopezBloodLoss(
+            patient=p1,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=14.0,
+            post_op_hb=11.0,
+            patient_weight_kg=70.0
+        )
+        # p2: weight 80kg, pre_op_hb 15, post_op_hb 13 -> EBV = 5600, EBL = 5600 * 2 * (2/28) = 800.0 mL
+        blood2 = PicadoLopezBloodLoss(
+            patient=p2,
+            visit=AssessmentInterval.BASELINE,
+            pre_op_hb=15.0,
+            post_op_hb=13.0,
+            patient_weight_kg=80.0
+        )
+        db.session.add_all([blood1, blood2])
+        db.session.commit()
+
+        # Call GET /analytics
+        response = self.client.get('/periarticular-rct/analytics')
+        self.assertEqual(response.status_code, 200)
+        
+        html = response.data.decode('utf-8')
+        self.assertIn("Trial Analytics & Progress", html)
+        self.assertIn("Total Enrolled", html)
+        self.assertIn("Average Blood Loss", html)
+        self.assertIn("Pending 3D Models", html)
+        
+        # Verify calculated values in HTML
+        self.assertIn("2 Patients", html)
+        self.assertIn("988.0 mL", html)
+        self.assertIn("Action Required", html)
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Data Export Center - Periarticular RCT{% endblock %}
+
+{% block nav_export_active %}active{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+  <!-- Page header -->
+  <div class="page-header d-print-none mb-4">
+    <div class="row align-items-center">
+      <div class="col">
+        <h2 class="page-title text-primary">
+          <i class="ti ti-download me-2"></i>Data Export Center
+        </h2>
+        <div class="text-muted mt-1">Export registered clinical trial datasets as CSV files for bulk uploading or statistical analysis (SPSS, R, Excel).</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row row-cards">
+    <!-- Card 1: Master Case Record Form (CRF) -->
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border-start border-primary border-3">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center mb-3">
+            <span class="avatar bg-blue-lt me-3">
+              <i class="ti ti-user-check fs-2 text-primary"></i>
+            </span>
+            <div>
+              <h3 class="card-title mb-0">Master Case Record Form (CRF)</h3>
+              <small class="text-muted">Demographics & Injury Baseline</small>
+            </div>
+          </div>
+          <div class="text-muted mb-4 flex-grow-1">
+            Contains patient demographics, randomized allocations, clinical diagnoses, fracture regions, treatments, and custom 3D model paths. Ideal for Epicollect bulk upload.
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-top pt-3">
+              <span class="text-muted small">Available Records:</span>
+              <span class="badge bg-primary-lt fs-5">{{ counts.crf }}</span>
+            </div>
+            <a id="download-crf" href="{{ url_for('periarticular_rct.export_dataset', dataset_name='crf') }}" class="btn btn-primary w-100 d-flex align-items-center justify-content-center py-2 fs-4">
+              <i class="ti ti-download me-2"></i> Download CRF CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: DASH Scores (Upper Limb) -->
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border-start border-info border-3">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center mb-3">
+            <span class="avatar bg-info-lt me-3">
+              <i class="ti ti-hand-stop fs-2 text-info"></i>
+            </span>
+            <div>
+              <h3 class="card-title mb-0">DASH Outcome Scores</h3>
+              <small class="text-muted">Upper Extremity Function</small>
+            </div>
+          </div>
+          <div class="text-muted mb-4 flex-grow-1">
+            Contains all recorded DASH (Disabilities of the Arm, Shoulder and Hand) items (1 to 30) along with calculated index scores for upper limb functional outcomes.
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-top pt-3">
+              <span class="text-muted small">Available Records:</span>
+              <span class="badge bg-info-lt fs-5">{{ counts.dash }}</span>
+            </div>
+            <a id="download-dash" href="{{ url_for('periarticular_rct.export_dataset', dataset_name='dash') }}" class="btn btn-info text-white w-100 d-flex align-items-center justify-content-center py-2 fs-4">
+              <i class="ti ti-download me-2"></i> Download DASH CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: LEFS Scores (Lower Limb) -->
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border-start border-success border-3">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center mb-3">
+            <span class="avatar bg-success-lt me-3">
+              <i class="ti ti-run fs-2 text-success"></i>
+            </span>
+            <div>
+              <h3 class="card-title mb-0">LEFS Outcome Scores</h3>
+              <small class="text-muted">Lower Extremity Function</small>
+            </div>
+          </div>
+          <div class="text-muted mb-4 flex-grow-1">
+            Contains lower limb functional scale measurements spanning all 20 score components alongside cumulative indices for lower extremity fracture evaluations.
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-top pt-3">
+              <span class="text-muted small">Available Records:</span>
+              <span class="badge bg-success-lt fs-5">{{ counts.lefs }}</span>
+            </div>
+            <a id="download-lefs" href="{{ url_for('periarticular_rct.export_dataset', dataset_name='lefs') }}" class="btn btn-success w-100 d-flex align-items-center justify-content-center py-2 fs-4">
+              <i class="ti ti-download me-2"></i> Download LEFS CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Blood Loss Data (Picado Lopez) -->
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border-start border-danger border-3">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center mb-3">
+            <span class="avatar bg-danger-lt me-3">
+              <i class="ti ti-droplet-half-2-filled fs-2 text-danger"></i>
+            </span>
+            <div>
+              <h3 class="card-title mb-0">Blood Loss Data</h3>
+              <small class="text-muted">Picado-Lopez Calculations</small>
+            </div>
+          </div>
+          <div class="text-muted mb-4 flex-grow-1">
+            Contains pre-operative and post-operative hemoglobin values, patient weight inputs, and calculated total estimated blood loss (EBL in mL) metrics.
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-top pt-3">
+              <span class="text-muted small">Available Records:</span>
+              <span class="badge bg-danger-lt fs-5">{{ counts.blood_loss }}</span>
+            </div>
+            <a id="download-blood-loss" href="{{ url_for('periarticular_rct.export_dataset', dataset_name='blood_loss') }}" class="btn btn-danger w-100 d-flex align-items-center justify-content-center py-2 fs-4">
+              <i class="ti ti-download me-2"></i> Download Blood Loss CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 5: Joel Matta Radiographic Outcomes -->
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border-start border-warning border-3">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center mb-3">
+            <span class="avatar bg-warning-lt me-3">
+              <i class="ti ti-screenshot fs-2 text-warning"></i>
+            </span>
+            <div>
+              <h3 class="card-title mb-0">Joel Matta Scores</h3>
+              <small class="text-muted">Radiographic Findings (Pelvis)</small>
+            </div>
+          </div>
+          <div class="text-muted mb-4 flex-grow-1">
+            Contains graded scores covering articular step-off, gaps, acetabular roof angle, joint congruency, and post-traumatic osteoarthritis progression classifications.
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-top pt-3">
+              <span class="text-muted small">Available Records:</span>
+              <span class="badge bg-warning-lt fs-5">{{ counts.joel_matta }}</span>
+            </div>
+            <a id="download-joel-matta" href="{{ url_for('periarticular_rct.export_dataset', dataset_name='joel_matta') }}" class="btn btn-warning w-100 d-flex align-items-center justify-content-center py-2 fs-4 text-dark">
+              <i class="ti ti-download me-2"></i> Download Joel Matta CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
